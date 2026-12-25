@@ -16,6 +16,7 @@ DATABASE_NAME = f"{PRODUCT_NAME}.db"
 ERROR_LOG_NAME = "capture-errors.log"
 SETTINGS_NAME = "settings.toml"
 SCRATCH_DIR_NAME = "scratch"
+MODELS_DIR_NAME = "models"
 
 # Counts text content. Stored JSON is slightly larger because of quoting.
 MAX_PAYLOAD_BYTES = 8 * 1024

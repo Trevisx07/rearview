@@ -1,13 +1,19 @@
+import subprocess
+import sys
 from datetime import UTC, datetime
 from pathlib import Path
 
+import numpy as np
 import pytest
 
-from rearview import theme
+from rearview import clustering, theme
 from rearview.cli import main
 from rearview.clock import parse_since
+from rearview.commands import judging
 from rearview.config import CLAUDE_CONFIG_ENV, DATABASE_NAME, ERROR_LOG_NAME, HOME_ENV
 from rearview.doctor import Tools, run_checks
+from rearview.jsontypes import JsonValue
+from rearview.llm import CallOutcome, LlmRequest, Usage
 from transcripts import PROJECT, TranscriptBuilder
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -115,3 +121,132 @@ def test_palette_is_defined_once() -> None:
 def test_colour_is_off_unless_asked_for() -> None:
     assert theme.paint("rule", theme.AMBER, enabled=False) == "rule"
     assert theme.paint("rule", theme.AMBER, enabled=True) == "\x1b[38;2;232;163;61mrule\x1b[0m"
+
+
+class ScriptedJudge:
+    """Replaces the claude process. It confirms every case with the same rule."""
+
+    def __init__(self) -> None:
+        self.calls = 0
+
+    def send(self, request: LlmRequest) -> CallOutcome:
+        self.calls += 1
+        verdict: dict[str, JsonValue] = {
+            "is_correction": True,
+            "confidence": 0.9,
+            "category": "tooling",
+            "what_agent_did": "used npm",
+            "what_user_wanted": "pnpm",
+            "generalizable": True,
+            "canonical_rule": "Use pnpm, not npm",
+        }
+        cases: list[JsonValue] = [
+            {"case": number, **verdict} for number in range(1, request.items + 1)
+        ]
+        usage = Usage(input_tokens=100, output_tokens=10, cost_usd=0.01)
+        return CallOutcome(f"judge-{self.calls}", "m", usage, 5, output={"verdicts": cases})
+
+
+@pytest.fixture
+def corrected(home: Path, monkeypatch: pytest.MonkeyPatch) -> ScriptedJudge:
+    """A database with three finished sessions, each holding one correction."""
+    for number in range(3):
+        session = TranscriptBuilder(f"c{number}").prompt("add dayjs", f"c{number}-p1")
+        session.calls(f"c{number}-t").result(f"c{number}-t", promptId=f"c{number}-p1").says("Done")
+        session.prompt(f"no, use pnpm {number}", f"c{number}-p2").says("Switched")
+        session.write(home.parent / "claude" / "projects")
+    scripted = ScriptedJudge()
+    monkeypatch.setattr(judging, "ClaudeCli", lambda *_args, **_options: scripted)
+    assert main(["init"]) == main(["backfill"]) == main(["detect"]) == 0
+    return scripted
+
+
+def test_detect_prints_counts_per_heuristic(
+    corrected: ScriptedJudge, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["detect"]) == 0
+    output = capsys.readouterr().out
+    assert "Searched 0 " in output
+    assert "3  pushback" in output
+    assert corrected.calls == 0
+
+
+def test_judge_dry_run_makes_no_calls(
+    corrected: ScriptedJudge, capsys: pytest.CaptureFixture[str]
+) -> None:
+    assert main(["judge", "--dry-run", "--limit", "2"]) == 0
+    output = capsys.readouterr().out
+    assert "2 candidates" in output
+    assert "1 call" in output
+    assert corrected.calls == 0
+
+
+def test_judge_label_eval(
+    corrected: ScriptedJudge, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    assert main(["judge"]) == 0
+    assert corrected.calls == 1
+    assert "110 tokens" in capsys.readouterr().out
+    replies = iter(["y", "y", "n"])
+    monkeypatch.setattr("builtins.input", lambda _prompt: next(replies))
+    assert main(["label"]) == 0
+    assert "use pnpm" in capsys.readouterr().out
+    assert main(["eval", "judge"]) == 0
+    output = capsys.readouterr().out
+    assert "0.67" in output
+    assert "2 of 3" in output
+    assert "pushback" in output
+
+
+def test_cluster_and_list(
+    corrected: ScriptedJudge, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del corrected
+    main(["judge"])
+    monkeypatch.setattr(clustering, "FastEmbedEmbedder", lambda _folder: SameEverywhere())
+    assert main(["cluster"]) == 0
+    assert "1 cluster" in capsys.readouterr().out
+    assert main(["clusters"]) == 0
+    output = capsys.readouterr().out
+    assert "Use pnpm, not npm" in output
+    assert "3 corrections" in output
+    assert main(["status"]) == 0
+    stages = capsys.readouterr().out
+    for line in ("3 candidates", "3 judged", "3 corrections", "1 cluster", "1 model call"):
+        assert line in stages
+
+
+class SameEverywhere:
+    model = "fake"
+    dimension = 2
+
+    def embed(self, texts: list[str]) -> clustering.Matrix:
+        return np.array([[1, 0]] * len(texts), dtype=np.float32)
+
+
+@pytest.mark.usefixtures("home")
+@pytest.mark.parametrize("command", [["label"], ["eval", "judge"], ["clusters"]])
+def test_later_stages_say_what_is_missing(
+    command: list[str], capsys: pytest.CaptureFixture[str]
+) -> None:
+    main(["init"])
+    assert main(command) == 1
+    assert "Run " in capsys.readouterr().err
+
+
+def test_cluster_without_the_extra_says_how_to_install_it(
+    home: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    del home
+    main(["init"])
+    monkeypatch.setitem(sys.modules, "rearview.clustering", None)
+    assert main(["cluster"]) == 1
+    assert "cluster extra" in capsys.readouterr().err
+
+
+def test_everyday_commands_do_not_load_the_clustering_libraries() -> None:
+    probe = "import sys, rearview.cli; print({'numpy', 'sklearn', 'fastembed'} & set(sys.modules))"
+    result = subprocess.run(
+        [sys.executable, "-c", probe], capture_output=True, text=True, check=True
+    )
+    assert result.stdout.strip() == "set()"
