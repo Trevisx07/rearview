@@ -48,7 +48,8 @@ class FakeEmbedder:
             topic = next((axis for word, axis in TOPICS.items() if word in text), None)
             matrix[row, 10 + sum(map(ord, text)) % 20 if topic is None else topic] = 1
             matrix[row, 5] = (len(text) % 7) / 100
-        return matrix / np.linalg.norm(matrix, axis=1, keepdims=True)
+        lengths = np.linalg.norm(matrix, axis=1, keepdims=True)
+        return np.asarray(matrix / lengths, dtype=np.float32)
 
 
 class Corrections:
