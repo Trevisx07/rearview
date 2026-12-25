@@ -4,7 +4,7 @@ name = "rearview-dev"
 version = "0.0.0"
 description = "Development environment for the Rearview plugin"
 requires-python = ">=3.11"
-dependencies = ["rearview"]
+dependencies = ["rearview[cluster]"]
 
 [dependency-groups]
 dev = ["mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
@@ -28,6 +28,10 @@ files = ["plugin/src", "plugin/hooks", "tests"]
 mypy_path = "plugin/src"
 python_version = "3.11"
 
+[[tool.mypy.overrides]]
+module = ["sklearn.*"]
+ignore_missing_imports = true
+
 [tool.ruff]
 line-length = 100
 target-version = "py311"
@@ -41,3 +45,4 @@ ignore = ["PLR0913"]
 "tests/*" = ["PLR2004"]
 "tests/live/*" = ["T20"]
 "plugin/src/rearview/cli.py" = ["T20"]
+"plugin/src/rearview/commands/*" = ["T20"]

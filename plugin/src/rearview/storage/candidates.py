@@ -59,7 +59,17 @@ class CandidateRepository:
             "SELECT candidate_id FROM candidates WHERE session_id = ?", (session_id,)
         ).fetchall()
         stale = [(row[0],) for row in rows if row[0] not in current]
-        self._conn.executemany("DELETE FROM candidates WHERE candidate_id = ?", stale)
+        # Human answers are expensive, so an answered candidate stays even if it is outdated.
+        self._conn.executemany(
+            "DELETE FROM labels WHERE candidate_id = ? AND answer IS NULL", stale
+        )
+        self._conn.executemany(
+            """
+            DELETE FROM candidates
+            WHERE candidate_id = ? AND candidate_id NOT IN (SELECT candidate_id FROM labels)
+            """,
+            stale,
+        )
 
     def _save(self, session_id: str, candidate: Candidate) -> None:
         self._conn.execute(
