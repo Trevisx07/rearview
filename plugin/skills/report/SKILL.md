@@ -3,16 +3,16 @@ name: report
 description: Show which corrections keep coming back and whether a rule fixes them
 disable-model-invocation: true
 allowed-tools:
-  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" status)
-  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report)
-  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report --html)
+  - Bash(uv run --quiet --no-project --no-config --python ">=3.11" "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" status)
+  - Bash(uv run --quiet --no-project --no-config --python ">=3.11" "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report)
+  - Bash(uv run --quiet --no-project --no-config --python ">=3.11" "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report --html)
 ---
 
 Run these three commands, one after the other:
 
-1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" status`
-2. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report`
-3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report --html`
+1. `uv run --quiet --no-project --no-config --python ">=3.11" "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" status`
+2. `uv run --quiet --no-project --no-config --python ">=3.11" "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report`
+3. `uv run --quiet --no-project --no-config --python ">=3.11" "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report --html`
 
 Then tell the user, in short plain sentences:
 

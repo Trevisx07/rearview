@@ -1,4 +1,5 @@
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -277,23 +278,43 @@ def test_doctor_warns_when_a_project_cannot_replay_exactly(home: Path, tmp_path:
     assert "git init" not in advice(tmp_path / "repo")
 
 
-def test_plugin_launcher_uses_the_given_data_directory(tmp_path: Path) -> None:
-    """Skills pass the data directory, since Claude Code does not export it to them."""
-    plugin = tmp_path / "plugin"
+def test_report_skill_runs_without_a_usable_python3(tmp_path: Path) -> None:
+    """The python3 of a system can be older than the plugin needs, so the skill goes through uv."""
+    plugin, data, project = (tmp_path / name for name in ("plugin", "data", "project"))
     shutil.copytree(
         PLUGIN_DIR / "src", plugin / "src", ignore=shutil.ignore_patterns("__pycache__")
     )
     shutil.copytree(PLUGIN_DIR / "scripts", plugin / "scripts")
-    env = {"PATH": os.environ["PATH"], CLAUDE_CONFIG_ENV: str(tmp_path / "claude")}
+    broken = tmp_path / "bin"
+    broken.mkdir()
+    for name in ("python", "python3"):
+        (broken / name).write_text("#!/bin/sh\necho too old >&2\nexit 1\n")
+        (broken / name).chmod(0o755)
+    # The project the user is in must not decide which Python runs.
+    project.mkdir()
+    (project / "pyproject.toml").write_text(
+        '[project]\nname = "x"\nversion = "1"\nrequires-python = ">=3.99"\n'
+    )
+    env = {name: value for name, value in os.environ.items() if name != HOME_ENV}
+    env |= {
+        "PATH": f"{broken}{os.pathsep}{env['PATH']}",
+        "CLAUDE_PLUGIN_ROOT": str(plugin),
+        "CLAUDE_PLUGIN_DATA": str(data),
+        CLAUDE_CONFIG_ENV: str(tmp_path / "claude"),
+    }
 
-    def launch(*arguments: str) -> str:
-        command = ["python3", str(plugin / "scripts" / "cli.py"), str(tmp_path / "data")]
+    def launch(command: str) -> str:
         done = subprocess.run(
-            [*command, *arguments], capture_output=True, text=True, env=env, check=False
+            command, shell=True, cwd=project, capture_output=True, text=True, env=env, check=False
         )
         return done.stdout + done.stderr
 
-    assert "rearview init" in launch("status")
-    launch("init")
-    assert (tmp_path / "data" / "rearview.db").exists()
-    assert "rearview propose" in launch("report")
+    skill = (PLUGIN_DIR / "skills" / "report" / "SKILL.md").read_text()
+    commands = re.findall(r"^\d\. `(.+)`$", skill, re.MULTILINE)
+    assert commands == re.findall(r"^  - Bash\((.+)\)$", skill, re.MULTILINE)
+    status, report, page = commands
+    assert "rearview init" in launch(status)
+    launch(status.removesuffix("status") + "init")
+    assert (data / "rearview.db").exists()
+    assert "rearview propose" in launch(report)
+    assert "report.html" in launch(page)
