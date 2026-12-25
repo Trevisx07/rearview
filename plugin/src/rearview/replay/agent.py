@@ -128,7 +128,8 @@ class ClaudeAgent:
                 process.stdin.close()
                 for line in process.stdout:
                     reader.feed(line)
-                    if reader.interrupted_as is None and is_decided(reader.log):
+                    log = reader.log
+                    if not log.finished and reader.interrupted_as is None and is_decided(log):
                         interrupt(Stop.DECIDED)
             finally:
                 for timer in timers:

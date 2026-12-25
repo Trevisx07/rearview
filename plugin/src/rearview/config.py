@@ -58,6 +58,15 @@ def resolve_home(env: Mapping[str, str], plugin_root: Path = PLUGIN_ROOT) -> Pat
     raise ConfigError(f"No data directory found. Set {HOME_ENV} to a folder you can write to.")
 
 
+def replays_dir(home: Path, env: Mapping[str, str]) -> Path:
+    """Inside the data directory, unless that lies in a .claude folder. Claude Code refuses to
+    edit anything there, which would spoil every replay of an installed plugin."""
+    if ".claude" not in home.parts:
+        return home / REPLAYS_DIR_NAME
+    cache = env.get("XDG_CACHE_HOME") or Path.home() / ".cache"
+    return Path(cache) / PRODUCT_NAME / REPLAYS_DIR_NAME
+
+
 def _is_development_checkout(env: Mapping[str, str], plugin_root: Path) -> bool:
     # Claude Code clones marketplaces with their .git folder, so .git alone is not proof.
     managed_by_claude = plugin_root.is_relative_to(claude_config_dir(env) / "plugins")

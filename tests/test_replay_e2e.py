@@ -43,7 +43,7 @@ class Replay:
         self, *script: ToolCall, rule: str | None = RULE, stop_at: str = "never"
     ) -> tuple[AgentRun, str]:
         def is_decided(log: ActionLog) -> bool:
-            return any(stop_at in action.command for action in log.actions)
+            return log.finished or any(stop_at in action.command for action in log.actions)
 
         with fake_api(script) as api:
             env = {
@@ -88,6 +88,13 @@ def test_replay_cannot_change_the_source_or_reach_out(replay: Replay) -> None:
     assert snapshot(source) == before
     assert not outside.exists()
     assert list((replay.folder / "replays").iterdir()) == []
+
+
+def test_run_that_ends_by_itself_counts_as_finished(replay: Replay) -> None:
+    """The end can decide the grade too. That must not look like a run we cut off."""
+    run, problem = replay.run(("Bash", {"command": "ls"}))
+    assert (run.stop, run.log.finished, problem) == (Stop.FINISHED, True, "")
+    assert run.log.final_text == "Synthetic answer."
 
 
 def test_only_the_copy_instructs_the_agent(replay: Replay) -> None:

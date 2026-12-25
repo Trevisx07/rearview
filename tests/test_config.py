@@ -67,3 +67,14 @@ def test_product_name_is_only_spelled_out_in_config() -> None:
             ):
                 offenders.append(f"{path.name}:{node.lineno}")
     assert offenders == []
+
+
+def test_replays_stay_out_of_claude_folders(tmp_path: Path) -> None:
+    """Claude Code refuses to edit files below any .claude folder."""
+    plain = tmp_path / "data"
+    assert config.replays_dir(plain, {}) == plain / "replays"
+    installed = tmp_path / ".claude" / "plugins" / "data" / "x"
+    assert config.replays_dir(installed, {"XDG_CACHE_HOME": str(tmp_path / "c")}) == (
+        tmp_path / "c" / config.PRODUCT_NAME / "replays"
+    )
+    assert ".claude" not in config.replays_dir(installed, {}).parts

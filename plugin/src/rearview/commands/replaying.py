@@ -124,7 +124,7 @@ def _make_experiment(
     return Experiment(
         store,
         LlmCallRepository(conn),
-        GitSandbox(home / config.REPLAYS_DIR_NAME, keep=keep),
+        GitSandbox(config.replays_dir(home, os.environ), keep=keep),
         ClaudeAgent(os.environ, settings.replay_model, limits, use_api_key=settings.use_api_key),
         settings.replay_parallel,
     )
