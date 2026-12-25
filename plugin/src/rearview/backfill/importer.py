@@ -43,12 +43,18 @@ class BackfillReport:
 
 
 def run_backfill(
-    transcripts: Iterable[Transcript], sink: EventSink, home: Path, since: str | None = None
+    transcripts: Iterable[Transcript],
+    sink: EventSink,
+    home: Path,
+    since: str | None = None,
+    internal_sessions: frozenset[str] = frozenset(),
 ) -> BackfillReport:
     report = BackfillReport()
     for transcript in transcripts:
-        # Judge and replay runs work inside the data directory and are not user sessions.
-        if Path(transcript.project).is_relative_to(home):
+        # Judge and replay runs are not user sessions. They work inside the data directory and
+        # their session ids are logged, and either sign is enough.
+        in_home = Path(transcript.project).is_relative_to(home)
+        if in_home or transcript.path.stem in internal_sessions:
             report.internal += 1
             continue
         parser = TranscriptParser(transcript.project)

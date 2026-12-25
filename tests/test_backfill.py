@@ -99,6 +99,54 @@ def test_live_session_backfilled_later_has_no_duplicates(
     assert kinds == ["session_started", "tool_succeeded", "turn_ended", "user_prompt"]
 
 
+def test_message_typed_while_claude_works_is_stored_once(
+    tmp_path: Path, connection: sqlite3.Connection
+) -> None:
+    """Hooks report such a message under the prompt id of the turn already running."""
+    repository = EventRepository(connection)
+    attachment = {
+        "type": "queued_command",
+        "commandMode": "prompt",
+        "origin": {"kind": "human"},
+        "prompt": "stop, use pnpm",
+        "source_uuid": "q1",
+    }
+    live = [
+        event_from_hook(
+            {
+                "session_id": "s1",
+                "prompt_id": "p1",
+                "hook_event_name": "UserPromptSubmit",
+                "prompt": prompt,
+            },
+            PROJECT,
+            f"2026-12-01T10:00:0{second}.050Z",
+        )
+        for second, prompt in enumerate(["go", "stop, use pnpm"])
+    ]
+    builder = TranscriptBuilder().prompt("go").add("attachment", attachment=attachment)
+    builder.write(tmp_path)
+    repository.record([event for event in live if event])
+    run_backfill(discover(tmp_path), repository, tmp_path / "home")
+    repository.record([event for event in live if event])
+    texts = [row[0] for row in connection.execute("SELECT payload ->> 'text' FROM moments")]
+    assert texts == ["go", "stop, use pnpm"]
+
+
+def test_sessions_started_by_us_are_skipped_wherever_they_ran(
+    tmp_path: Path, connection: sqlite3.Connection
+) -> None:
+    session("ours").write(tmp_path)
+    session("theirs").write(tmp_path)
+    report = run_backfill(
+        discover(tmp_path),
+        EventRepository(connection),
+        tmp_path / "home",
+        internal_sessions=frozenset({"ours"}),
+    )
+    assert (report.internal, report.files) == (1, 1)
+
+
 def test_events_before_since_are_left_out(tmp_path: Path, connection: sqlite3.Connection) -> None:
     session().write(tmp_path)
     repository = EventRepository(connection)

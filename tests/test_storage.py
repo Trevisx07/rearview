@@ -148,6 +148,14 @@ def test_answered_permission_request_is_not_a_second_moment(
     assert len(rows(connection, "kind")) == 2
 
 
+def test_sessions_we_started_are_not_moments(connection: sqlite3.Connection) -> None:
+    EventRepository(connection).record([make_event()])
+    connection.execute(
+        "INSERT INTO llm_calls VALUES (1, 'session-1', '', 'judge', 'm', 'v', 1, 0,0,0,0,0,0, NULL)"
+    )
+    assert rows(connection, "kind", "moments") == []
+
+
 def test_session_span_covers_all_its_events(connection: sqlite3.Connection) -> None:
     repository = EventRepository(connection)
     times = ("2026-12-01T10:00:00.000Z", "2026-12-01T09:00:00.000Z", "2026-12-01T11:00:00.000Z")

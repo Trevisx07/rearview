@@ -9,10 +9,17 @@ from datetime import UTC, datetime
 from pathlib import Path
 
 from rearview import config, theme
-from rearview.backfill import BackfillReport, DryRunSink, discover, run_backfill
+from rearview.backfill import BackfillReport, DryRunSink, discover, infer_commits, run_backfill
 from rearview.clock import parse_since
 from rearview.doctor import Tools, installed_version, run_checks
-from rearview.storage import EventRepository, SchemaError, open_database, read_stats
+from rearview.storage import (
+    EventRepository,
+    GitSnapshotRepository,
+    SchemaError,
+    internal_session_ids,
+    open_database,
+    read_stats,
+)
 from rearview.storage.stats import Counts
 
 _BYTES_PER_MB = 1024 * 1024
@@ -85,12 +92,15 @@ def _backfill(arguments: argparse.Namespace) -> int:
     else:
         with open_database(path, config.CLI_BUSY_TIMEOUT_MS) as conn:
             sink = EventRepository(conn)
-            report = run_backfill(transcripts, sink, path.parent, arguments.since)
+            internal = internal_session_ids(conn)
+            report = run_backfill(transcripts, sink, path.parent, arguments.since, internal)
+            inferred = infer_commits(GitSnapshotRepository(conn))
         written = report.written
         print(
             f"Read {report.files} files: {written.added:,} new, {written.known:,} already known, "
             f"{written.replaced:,} live rows replaced."
         )
+        print(f"Inferred the git commit for {inferred:,} prompts.")
     _print_skipped(report)
     return 0
 

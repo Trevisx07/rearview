@@ -8,7 +8,11 @@ from typing import BinaryIO
 from rearview import config
 from rearview.capture.normalize import event_from_hook
 from rearview.clock import now_utc
-from rearview.storage import EventRepository, open_database
+from rearview.git_state import read_git_state
+from rearview.models import EventKind
+from rearview.storage import EventRepository, GitSnapshotRepository, open_database
+
+_KINDS_WITH_GIT_STATE = (EventKind.SESSION_STARTED, EventKind.USER_PROMPT)
 
 
 def run(stdin: BinaryIO, env: Mapping[str, str]) -> None:
@@ -32,6 +36,11 @@ def _capture(stdin: BinaryIO, env: Mapping[str, str], home: Path) -> None:
         return
     with open_database(home / config.DATABASE_NAME, config.HOOK_BUSY_TIMEOUT_MS) as conn:
         EventRepository(conn).record([event])
+        # Stored after the event, so a slow repository can never cost the event itself.
+        if event.kind in _KINDS_WITH_GIT_STATE:
+            state = read_git_state(Path(event.cwd), config.GIT_TIMEOUT_S)
+            if state is not None:
+                GitSnapshotRepository(conn).record(event.session_id, event.occurred_at, state)
 
 
 def _log_failure(home: Path, error: Exception) -> None:

@@ -22,6 +22,8 @@ BACKFILL_BATCH_SIZE = 500
 
 # The hook must give up quickly. A missed event is recovered later by backfill.
 HOOK_BUSY_TIMEOUT_MS = 1_000
+# Hooks that read git run in the background, so this delays nothing the user can see.
+GIT_TIMEOUT_S = 0.5
 CLI_BUSY_TIMEOUT_MS = 10_000
 
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
