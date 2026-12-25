@@ -10,7 +10,7 @@ from rearview.config import SETTINGS_NAME, ConfigError
 @dataclass(frozen=True, slots=True)
 class Settings:
     judge_model: str = "haiku"
-    judge_batch_size: int = 16
+    judge_batch_size: int = 24
     max_calls_per_run: int = 20
     call_timeout_s: int = 300
     # Off by default, so that a key left in the environment is never billed.

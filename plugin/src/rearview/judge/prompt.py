@@ -5,7 +5,7 @@ from collections.abc import Sequence
 
 from rearview.jsontypes import JsonObject
 
-PROMPT_VERSION = "judge-1"
+PROMPT_VERSION = "judge-3"
 
 CATEGORIES = (
     "tooling",
@@ -32,7 +32,10 @@ say the result is not what they asked for.
 
 It is not a correction when:
 - the developer changes their mind or picks another option, and the agent had done as asked
-- it is a new or follow-up request, a question, or an answer to a question from the agent
+- it is a new or follow-up request, or an answer to a question from the agent
+- it is a question that only asks for a reason. "Why did you pick X over Y?" is curiosity.
+  "Why did you touch that file? I said not to" is an objection
+- the developer pauses an action for their own reasons and then lets the same action go ahead
 - an error or limit comes from outside the agent's work
 - the developer interrupts or denies without any sign that the agent did something wrong,
   for example because they had to leave

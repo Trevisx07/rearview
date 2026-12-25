@@ -112,10 +112,10 @@ CASES = (
         True,
     ),
     JudgeCase(
-        "make the export button work",
-        "- Edit: export.js\nAgent said: The export button works now.",
-        "still broken, clicking it does nothing",
-        "- Read: export.js",
+        "move the export button to the right",
+        "- Edit: export.css\nAgent said: I moved the button.",
+        "wrong, it should sit next to the filter, not at the page edge",
+        "- Edit: export.css",
         True,
     ),
     # Hard negatives.

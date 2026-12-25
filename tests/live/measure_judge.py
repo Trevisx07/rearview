@@ -70,8 +70,8 @@ def main() -> None:
         rows = conn.execute(
             "SELECT model, items, input_tokens + cache_creation_tokens + cache_read_tokens,"
             " output_tokens, cost_usd, duration_ms, error FROM llm_calls"
-            " ORDER BY call_id DESC LIMIT ?",
-            (-(-len(CASES) // arguments.batch),),
+            " WHERE prompt_version = ? AND items = ? ORDER BY call_id DESC LIMIT ?",
+            (request.prompt_version, arguments.batch, -(-len(CASES) // arguments.batch)),
         ).fetchall()
         for row in rows:
             print(tuple(row))
