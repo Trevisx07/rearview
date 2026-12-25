@@ -1,0 +1,42 @@
+# Development workspace. Nothing here ships with the plugin, see plugin/pyproject.toml.
+[project]
+name = "rearview-dev"
+version = "0.0.0"
+description = "Development environment for the Rearview plugin"
+requires-python = ">=3.11"
+dependencies = ["rearview"]
+
+[dependency-groups]
+dev = ["mypy>=1.13", "pytest>=8.3", "ruff>=0.8"]
+
+[tool.uv]
+package = false
+# Keeps every development write inside this folder.
+cache-dir = "./.rearview-dev/uv-cache"
+
+[tool.uv.sources]
+rearview = { path = "plugin", editable = true }
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-q --strict-markers"
+
+[tool.mypy]
+strict = true
+files = ["plugin/src", "plugin/hooks", "tests"]
+mypy_path = "plugin/src"
+python_version = "3.11"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+src = ["plugin/src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "SIM", "RUF", "PTH", "C4", "RET", "ARG", "PL", "T20"]
+ignore = ["PLR0913"]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["PLR2004"]
+"plugin/src/rearview/cli.py" = ["T20"]

@@ -1,0 +1,15 @@
+# Local development data. Contains real session history, never commit it.
+.rearview-dev/
+
+# Local files
+*.docx
+.~lock.*
+
+# Python
+.venv/
+__pycache__/
+*.egg-info/
+dist/
+.mypy_cache/
+.pytest_cache/
+.ruff_cache/
