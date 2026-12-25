@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="912" height="212" viewBox="0 0 912 212" role="img" aria-labelledby="title text" font-family="'IBM Plex Sans', system-ui, -apple-system, 'Segoe UI', sans-serif">
+<title id="title">The seven stages of Rearview</title>
+<desc id="text">Capture and backfill feed detect, then cluster, propose, replay and report follow in a row. Detect, propose and replay ask Claude.</desc>
+<rect width="912" height="212" fill="#1E1E1E"/>
+<rect x="24.5" y="32.5" width="122" height="52" fill="#252525" stroke="#3B3B3B"/>
+<text x="36" y="54" font-size="15" font-weight="600" fill="#E4E2DE">Capture</text>
+<text x="36" y="72" font-size="12" fill="#9AA0A6">new sessions</text>
+<rect x="24.5" y="112.5" width="122" height="52" fill="#252525" stroke="#3B3B3B"/>
+<text x="36" y="134" font-size="15" font-weight="600" fill="#E4E2DE">Backfill</text>
+<text x="36" y="152" font-size="12" fill="#9AA0A6">past sessions</text>
+<path d="M146 58H159.0V138H146" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<path d="M159.0 98H172" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<path d="M166 94L172 98L166 102" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<rect x="172.5" y="72.5" width="122" height="52" fill="#252525" stroke="#3B3B3B"/>
+<text x="184" y="94" font-size="15" font-weight="600" fill="#E4E2DE">Detect</text>
+<text x="184" y="112" font-size="12" fill="#9AA0A6">find corrections</text>
+<rect x="276" y="83" width="8" height="8" fill="#E8A33D"/>
+<path d="M294 98H320" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<path d="M314 94L320 98L314 102" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<rect x="320.5" y="72.5" width="122" height="52" fill="#252525" stroke="#3B3B3B"/>
+<text x="332" y="94" font-size="15" font-weight="600" fill="#E4E2DE">Cluster</text>
+<text x="332" y="112" font-size="12" fill="#9AA0A6">group repeats</text>
+<path d="M442 98H468" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<path d="M462 94L468 98L462 102" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<rect x="468.5" y="72.5" width="122" height="52" fill="#252525" stroke="#3B3B3B"/>
+<text x="480" y="94" font-size="15" font-weight="600" fill="#E4E2DE">Propose</text>
+<text x="480" y="112" font-size="12" fill="#9AA0A6">one rule each</text>
+<rect x="572" y="83" width="8" height="8" fill="#E8A33D"/>
+<path d="M590 98H616" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<path d="M610 94L616 98L610 102" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<rect x="616.5" y="72.5" width="122" height="52" fill="#252525" stroke="#3B3B3B"/>
+<text x="628" y="94" font-size="15" font-weight="600" fill="#E4E2DE">Replay</text>
+<text x="628" y="112" font-size="12" fill="#9AA0A6">with and without</text>
+<rect x="720" y="83" width="8" height="8" fill="#E8A33D"/>
+<path d="M738 98H764" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<path d="M758 94L764 98L758 102" fill="none" stroke="#9AA0A6" stroke-width="1.5"/>
+<rect x="764.5" y="72.5" width="122" height="52" fill="#252525" stroke="#3B3B3B"/>
+<text x="776" y="94" font-size="15" font-weight="600" fill="#E4E2DE">Report</text>
+<text x="776" y="112" font-size="12" fill="#9AA0A6">you decide</text>
+<rect x="172" y="181" width="8" height="8" fill="#E8A33D"/><text x="188" y="189" font-size="12" fill="#9AA0A6">asks Claude, everything else runs on your machine</text>
+</svg>

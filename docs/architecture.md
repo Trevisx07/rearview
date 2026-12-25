@@ -242,6 +242,19 @@ file with another name, `report-private.html`.
 IBM Plex Sans and Plex Mono are embedded as Latin subsets. Their licence is in
 `report/fonts/OFL.txt`.
 
+## Demo and numbers
+
+`demo` is a positive control for the method. It copies `plugin/examples/paper-shop` into `demo/`
+in the data directory, makes a git repository of the project, fills its path into the invented
+transcripts and runs every stage on a database of its own. A marker file, `SYNTHETIC.txt`, decides
+two things. Commands read sessions and `CLAUDE.md` from the demo instead of the user's folders,
+and everything they print says that the data is synthetic. The two conventions were fixed before
+the first run and were not adjusted afterwards.
+
+`stats` prints the numbers in the README. Real history and demo come from two databases and are
+never added up. Rules from real history appear by number, because their text describes private
+work.
+
 ## Accepting a rule
 
 `accept` and `reject` store the decision with its time and reason. `accept` prints the line and
@@ -261,7 +274,10 @@ it.
 1. `REARVIEW_HOME`, if set.
 2. `./.rearview-dev/`, when the plugin folder sits in a git checkout that is not managed by
    Claude Code. Marketplace clones also contain `.git`, so those are excluded by location.
-3. `CLAUDE_PLUGIN_DATA`, when installed.
+3. `CLAUDE_PLUGIN_DATA`, when Claude Code sets it, which it does for hooks.
+4. The folder that belongs to the installed plugin, worked out from where the plugin lies. This
+   lets `bin/rearview` find the data of the hooks from any terminal. Its Python environment is in
+   `~/.cache/rearview`, since Claude Code replaces the plugin folder on updates.
 
 Backfill skips transcripts of sessions that ran inside the data directory. Judge and replay runs
 work there, so they are never mistaken for user sessions. One exception: Claude Code refuses to
@@ -275,6 +291,10 @@ therefore makes its copies in the user's cache folder.
 - `scikit-learn`, optional extra `cluster`: a maintained HDBSCAN with prebuilt wheels.
 - `uv_build`: builds the package, comes with uv.
 - `pytest`, `mypy`, `ruff`: development only, declared in the root `pyproject.toml`.
+
+All licences are permissive: MIT, BSD, Apache 2.0, PSF and, for `certifi`, `tqdm` and the
+development tool `pathspec`, MPL 2.0. None of these packages is part of the plugin, uv installs them.
+The embedded fonts are under the SIL Open Font License, which allows this and comes along.
 
 The root project exists so that the development venv and tools stay out of `plugin/`.
 
@@ -290,6 +310,8 @@ The root project exists so that the development venv and tools stay out of `plug
 - A model grades from tool calls, the answer and the start of what was written. Long files are
   cut, and it never sees a rendered result.
 - Cluster ids belong to the current judge prompt and model. A new prompt can move many members.
+- The window of a moment ends with what came next. If that is a correction, the judge can take the
+  message before it for one as well. The demo shows a case.
 - Rows already imported are not re-parsed when the parser improves. Until a migration needs it,
   delete the database and backfill again. That loses live rows whose transcript is gone.
 - Renaming the product changes config and the manifest. The Python package keeps its import name.
