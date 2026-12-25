@@ -117,11 +117,31 @@ def test_agent_undoing_its_own_edit_is_not_a_correction() -> None:
 
 
 @pytest.mark.parametrize(
-    "command", ["git checkout -- a.py", "git restore a.py", "git revert HEAD", "git reset --hard"]
+    "command",
+    [
+        "git checkout -- a.py",
+        "git checkout a.py",
+        "git checkout HEAD~1 a.py",
+        "git restore a.py",
+        "git revert HEAD",
+        "git reset --hard",
+    ],
 )
 def test_git_undo_after_edits_counts_as_a_revert(command: str) -> None:
     builder = edit(TimelineBuilder().user("go"), "a", "b").answer().user("hmm")
     assert list(RevertedEdit().find(session(builder.tool("Bash", command=command)))) == [3]
+
+
+def test_git_undo_of_a_written_file_counts() -> None:
+    builder = TimelineBuilder().user("go").tool("Write", file_path="/a.py", content="x").answer()
+    builder.user("no").tool("Bash", command="git checkout a.py")
+    assert list(RevertedEdit().find(session(builder))) == [3]
+
+
+def test_switching_branch_after_edits_is_not_an_undo() -> None:
+    builder = edit(TimelineBuilder().user("go"), "a", "b").answer().user("now the other branch")
+    builder.tool("Bash", command="git checkout feature/a")
+    assert list(RevertedEdit().find(session(builder))) == []
 
 
 def test_git_undo_without_earlier_edits_is_ignored() -> None:

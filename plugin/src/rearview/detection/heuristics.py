@@ -7,6 +7,7 @@ searched again.
 import re
 from collections.abc import Iterator, Sequence
 from functools import lru_cache
+from pathlib import PurePath
 from typing import Protocol
 
 from rearview.detection.timeline import TOOL_KINDS, SessionTimeline, tool_input
@@ -89,14 +90,16 @@ class RevertedEdit:
     """An edit that was undone after the user spoke. Undoing without a message is not one."""
 
     id = "reverted_edit"
-    version = 1
+    version = 2
 
     _GIT_UNDO = re.compile(
         r"\bgit\s+(?:-C\s+\S+\s+)?"
         r"(?:revert\b|restore\b(?!.*--staged)|reset\b.*--hard|checkout\b.*\s--(?:\s|$))"
     )
+    _CHECKOUT = re.compile(r"\bgit\s+(?:-C\s+\S+\s+)?checkout\b([^|;&\n]*)")
 
     def find(self, session: SessionTimeline) -> Iterator[int]:
+        # A written file has no old text, so only git can undo it.
         edits: list[tuple[int, object, object, object]] = []
         for index, moment in enumerate(session.moments):
             if moment.kind is not EventKind.TOOL_SUCCEEDED:
@@ -109,10 +112,24 @@ class RevertedEdit:
                 if message is not None and any(at < message for at in undone):
                     yield message
                 edits.append((index, file, old, new))
-            elif message is not None and self._GIT_UNDO.search(str(values.get("command", ""))):
+            elif "content" in values and "file_path" in values:
+                edits.append((index, values["file_path"], None, None))
+            elif message is not None:
                 turn_start = session.previous_human_prompt(message) or 0
-                if any(turn_start <= at < message for at, *_ in edits):
+                files = [str(file) for at, file, *_ in edits if turn_start <= at < message]
+                if files and self._undoes(str(values.get("command", "")), files):
                     yield message
+
+    def _undoes(self, command: str, files: Sequence[str]) -> bool:
+        """git checkout also switches branches, so it counts only if it names an edited file."""
+        if self._GIT_UNDO.search(command):
+            return True
+        names = {PurePath(file).name for file in files}
+        return any(
+            PurePath(word.strip("\"'")).name in names
+            for match in self._CHECKOUT.finditer(command)
+            for word in match[1].split()
+        )
 
 
 class RepeatedInstruction:
