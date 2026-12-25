@@ -1,0 +1,194 @@
+"""Stores proposed rules and the checks written for them."""
+
+import json
+import sqlite3
+from collections.abc import Sequence
+from dataclasses import dataclass, field
+from enum import StrEnum
+
+from rearview.clock import now_utc
+from rearview.jsontypes import JsonObject
+from rearview.storage.connection import transaction
+
+
+class RuleState(StrEnum):
+    PROPOSED = "proposed"
+    TESTED = "tested"
+    ACCEPTED = "accepted"
+    REJECTED = "rejected"
+
+
+@dataclass(frozen=True, slots=True)
+class CheckAttempt:
+    """How a check did against history. problem is empty if it can be used."""
+
+    spec: JsonObject
+    flagged_cases: int = 0
+    cases: int = 0
+    flagged_others: int = 0
+    others: int = 0
+    problem: str = ""
+
+
+@dataclass(frozen=True, slots=True)
+class RuleDraft:
+    cluster_id: int
+    text: str
+    scope: str
+    project: str | None
+    kind: str
+    procedure: str
+    present_line: str
+    present_in: str
+    attempts: Sequence[CheckAttempt] = field(default_factory=tuple)
+
+    @property
+    def grading(self) -> str:
+        return "code" if self.attempts and not self.attempts[-1].problem else "judge"
+
+
+@dataclass(frozen=True, slots=True)
+class Rule:
+    """check is the spec in use, or None if a model grades this rule."""
+
+    rule_id: int
+    cluster_id: int
+    text: str
+    scope: str
+    project: str | None
+    kind: str
+    grading: str
+    state: RuleState
+    present_line: str
+    present_in: str
+    check: JsonObject | None
+
+
+@dataclass(frozen=True, slots=True)
+class ClusterCase:
+    candidate_id: str
+    session_id: str
+    project: str
+    canonical_rule: str
+    what_agent_did: str
+    what_user_wanted: str
+
+
+class RuleRepository:
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn = conn
+
+    def clusters_without_rule(self, min_size: int) -> Sequence[tuple[int, str]]:
+        """Active clusters that still need a rule, as id and typical rule."""
+        rows = self._conn.execute(
+            """
+            SELECT cluster_id, medoid_rule FROM clusters JOIN cluster_members USING (cluster_id)
+            WHERE is_active = 1 AND cluster_id NOT IN (SELECT cluster_id FROM rules)
+            GROUP BY cluster_id HAVING count(*) >= ? ORDER BY cluster_id
+            """,
+            (min_size,),
+        )
+        return [(row[0], row[1]) for row in rows]
+
+    def cases(self, cluster_id: int) -> Sequence[ClusterCase]:
+        """The corrections of a cluster, newest first. Any judge version may have read them."""
+        rows = self._conn.execute(
+            """
+            SELECT candidate_id, session_id, project, canonical_rule,
+                   what_agent_did, what_user_wanted
+            FROM cluster_members JOIN candidates USING (candidate_id)
+            JOIN sessions USING (session_id) JOIN verdicts USING (window_hash)
+            WHERE cluster_id = ? AND canonical_rule <> ''
+            GROUP BY candidate_id ORDER BY occurred_at DESC, candidate_id
+            """,
+            (cluster_id,),
+        )
+        return [ClusterCase(*row) for row in rows]
+
+    def add(self, draft: RuleDraft, model: str, prompt_version: str) -> int:
+        with transaction(self._conn):
+            rule_id = int(
+                self._conn.execute(
+                    """
+                    INSERT INTO rules VALUES (NULL, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    RETURNING rule_id
+                    """,
+                    (
+                        draft.cluster_id,
+                        draft.text,
+                        draft.scope,
+                        draft.project,
+                        draft.kind,
+                        draft.procedure,
+                        draft.grading,
+                        RuleState.PROPOSED,
+                        draft.present_line,
+                        draft.present_in,
+                        model,
+                        prompt_version,
+                        now_utc(),
+                    ),
+                ).fetchone()[0]
+            )
+            self._conn.executemany(
+                "INSERT INTO checks VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                [
+                    (
+                        rule_id,
+                        number,
+                        json.dumps(attempt.spec),
+                        attempt.flagged_cases,
+                        attempt.cases,
+                        attempt.flagged_others,
+                        attempt.others,
+                        attempt.problem,
+                    )
+                    for number, attempt in enumerate(draft.attempts, start=1)
+                ],
+            )
+        return rule_id
+
+    def rules(self) -> Sequence[Rule]:
+        rows = self._conn.execute(
+            """
+            SELECT rule_id, cluster_id, text, scope, project, kind, grading, state,
+                   present_line, present_in,
+                   (SELECT spec FROM checks
+                    WHERE checks.rule_id = rules.rule_id AND problem = ''
+                    ORDER BY attempt DESC LIMIT 1) AS spec
+            FROM rules ORDER BY rule_id
+            """
+        )
+        return [
+            Rule(
+                rule_id=row["rule_id"],
+                cluster_id=row["cluster_id"],
+                text=row["text"],
+                scope=row["scope"],
+                project=row["project"],
+                kind=row["kind"],
+                grading=row["grading"],
+                state=RuleState(row["state"]),
+                present_line=row["present_line"],
+                present_in=row["present_in"],
+                check=json.loads(row["spec"]) if row["spec"] else None,
+            )
+            for row in rows
+        ]
+
+    def attempts(self, rule_id: int) -> Sequence[CheckAttempt]:
+        rows = self._conn.execute(
+            """
+            SELECT spec, flagged_cases, cases, flagged_others, others, problem
+            FROM checks WHERE rule_id = ? ORDER BY attempt
+            """,
+            (rule_id,),
+        )
+        return [CheckAttempt(json.loads(row[0]), *row[1:]) for row in rows]
+
+    def mark_tested(self, rule_id: int) -> None:
+        """Only moves forward. A decision by the user is never undone here."""
+        self._conn.execute(
+            "UPDATE rules SET state = ? WHERE rule_id = ? AND state = ?",
+            (RuleState.TESTED, rule_id, RuleState.PROPOSED),
+        )

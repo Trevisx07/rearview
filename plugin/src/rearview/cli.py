@@ -9,7 +9,7 @@ from pathlib import Path
 
 from rearview import config, theme
 from rearview.clock import parse_since
-from rearview.commands import clustering, judging, recording
+from rearview.commands import clustering, judging, recording, rules
 from rearview.commands.console import CommandError, paint
 from rearview.storage.migrations import SchemaError
 
@@ -71,6 +71,9 @@ def _build_parser() -> argparse.ArgumentParser:
 
     clusters = commands.add_parser("clusters", help="list the groups")
     clusters.set_defaults(command=clustering.clusters)
+
+    propose = commands.add_parser("propose", help="write one rule per group, with a check")
+    propose.set_defaults(command=rules.propose)
 
     status = commands.add_parser("status", help="show what each stage has done")
     status.set_defaults(command=recording.status)
