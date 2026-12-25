@@ -1,11 +1,11 @@
 """Turns rules into unit vectors."""
 
+import os
 from collections.abc import Sequence
 from pathlib import Path
 from typing import Protocol, TypeAlias
 
 import numpy as np
-from fastembed import TextEmbedding
 from numpy.typing import NDArray
 
 Matrix: TypeAlias = NDArray[np.float32]
@@ -33,6 +33,10 @@ class FastEmbedEmbedder:
         self._cache_dir = cache_dir
 
     def embed(self, texts: Sequence[str]) -> Matrix:
+        # Hugging Face reads this once, on import. Without it, logs land in the user's home folder.
+        os.environ["HF_HOME"] = str(self._cache_dir)
+        from fastembed import TextEmbedding  # noqa: PLC0415
+
         embedding = TextEmbedding(self.model, cache_dir=str(self._cache_dir))
         matrix = np.asarray(list(embedding.embed(list(texts))), dtype=np.float32)
         normalised: Matrix = matrix / np.linalg.norm(matrix, axis=1, keepdims=True)

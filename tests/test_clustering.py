@@ -1,6 +1,10 @@
+import os
 import sqlite3
+import sys
 from collections import Counter
 from collections.abc import Sequence
+from pathlib import Path
+from types import ModuleType
 
 import numpy as np
 import pytest
@@ -8,6 +12,7 @@ import pytest
 from factories import make_event
 from rearview.clustering import (
     Embedder,
+    FastEmbedEmbedder,
     HdbscanClusterer,
     Matrix,
     match_clusters,
@@ -157,11 +162,11 @@ def test_cluster_that_vanishes_comes_back_with_its_id(
     assert clusters.active() == before
 
 
-def around(axis: int, count: int) -> list[list[float]]:
-    """Unit vectors close to one axis, each leaning a little towards its own direction."""
+def around(axis: int, count: int, lean: float = 0.3) -> list[list[float]]:
+    """Unit vectors close to one axis, each leaning towards a direction of its own."""
     rows = np.zeros((count, 40))
     rows[:, axis] = 1
-    rows[range(count), range(20, 20 + count)] = 0.3
+    rows[range(count), range(20, 20 + count)] = lean
     return [list(row / np.linalg.norm(row)) for row in rows]
 
 
@@ -177,12 +182,38 @@ def scattered(count: int) -> list[list[float]]:
         (around(0, 5) + scattered(8), [5]),
         (around(0, 5) + around(1, 4) + scattered(8), [4, 5]),
         (scattered(8), []),
+        (around(0, 5) + around(1, 5, lean=1) + scattered(8), [5]),
     ],
-    ids=["one topic", "identical", "one topic and noise", "two topics and noise", "only noise"],
+    ids=[
+        "one topic",
+        "identical",
+        "one topic and noise",
+        "two topics and noise",
+        "only noise",
+        "loose",
+    ],
 )
 def test_hdbscan_finds_the_topics(rows: list[list[float]], expected: list[int]) -> None:
     labels = HdbscanClusterer(3).cluster(np.array(rows, dtype=np.float32))
     assert sorted(Counter(label for label in labels if label >= 0).values()) == expected
+
+
+def test_model_files_stay_in_the_cache_folder(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Hugging Face reads its folder once, on import, so it must be set before that."""
+    seen: list[str | None] = []
+
+    class FakeFastEmbed(ModuleType):
+        def __getattr__(self, name: str) -> object:
+            seen.append(os.environ.get("HF_HOME"))
+            return lambda *_args, **_options: FakeEmbedder()
+
+    monkeypatch.setenv("HF_HOME", "/somewhere/else")
+    monkeypatch.setitem(sys.modules, "fastembed", FakeFastEmbed("fastembed"))
+    vectors = FastEmbedEmbedder(tmp_path).embed(["Use bun"])
+    assert set(seen) == {str(tmp_path)}
+    assert np.linalg.norm(vectors[0]) == pytest.approx(1)
 
 
 @pytest.mark.parametrize(
