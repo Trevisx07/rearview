@@ -75,6 +75,17 @@ def _build_parser() -> argparse.ArgumentParser:
     propose = commands.add_parser("propose", help="write one rule per group, with a check")
     propose.set_defaults(command=rules.propose)
 
+    replay = commands.add_parser("replay", help="repeat past situations with and without a rule")
+    replay.add_argument("--rule", type=_positive, help="only this rule")
+    replay.add_argument("--cases", type=_positive, help="situations per rule")
+    replay.add_argument("--runs", type=_positive, help="runs per situation, with and without")
+    replay.add_argument("--dry-run", action="store_true", help="show how many calls it would make")
+    replay.add_argument("--keep", action="store_true", help="keep the copies of the repositories")
+    replay.set_defaults(command=rules.replay)
+
+    list_rules = commands.add_parser("rules", help="list the rules and what the replays showed")
+    list_rules.set_defaults(command=rules.list_rules)
+
     status = commands.add_parser("status", help="show what each stage has done")
     status.set_defaults(command=recording.status)
 

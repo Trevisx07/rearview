@@ -16,6 +16,7 @@ DATABASE_NAME = f"{PRODUCT_NAME}.db"
 ERROR_LOG_NAME = "capture-errors.log"
 SETTINGS_NAME = "settings.toml"
 SCRATCH_DIR_NAME = "scratch"
+REPLAYS_DIR_NAME = "replays"
 MODELS_DIR_NAME = "models"
 
 # Counts text content. Stored JSON is slightly larger because of quoting.

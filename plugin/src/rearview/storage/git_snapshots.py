@@ -4,7 +4,7 @@ import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
 
-from rearview.git_state import GitState
+from rearview.git_state import GitPrecision, GitState
 
 # A hook fires a moment after the transcript timestamp of the same prompt.
 _SAME_MOMENT_SECONDS = 5
@@ -52,3 +52,19 @@ class GitSnapshotRepository:
     def prompts_without_snapshot(self) -> Sequence[PromptWithoutSnapshot]:
         rows = self._conn.execute(_PROMPTS_WITHOUT_SNAPSHOT, (_SAME_MOMENT_SECONDS,))
         return [PromptWithoutSnapshot(*row) for row in rows]
+
+    def state_at(self, session_id: str, occurred_at: str) -> GitState | None:
+        """What is known about the repository at a prompt. An exact observation wins."""
+        row = self._conn.execute(
+            """
+            SELECT precision, commit_sha, branch, dirty FROM git_snapshots
+            WHERE session_id = ?
+              AND abs(julianday(observed_at) - julianday(?)) * 86400 < ?
+            ORDER BY precision = 'exact' DESC, precision = 'inferred' DESC LIMIT 1
+            """,
+            (session_id, occurred_at, _SAME_MOMENT_SECONDS),
+        ).fetchone()
+        if row is None:
+            return None
+        dirty = None if row["dirty"] is None else bool(row["dirty"])
+        return GitState(GitPrecision(row["precision"]), row["commit_sha"], row["branch"], dirty)

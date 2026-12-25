@@ -1,4 +1,4 @@
-"""Model calls. The judge uses this today and replay will use it later."""
+"""Model calls that return one structured answer. Replays have their own runner."""
 
 from rearview.llm.claude_cli import ClaudeCli
 from rearview.llm.client import LlmClient
