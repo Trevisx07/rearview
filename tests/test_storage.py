@@ -2,6 +2,7 @@ import multiprocessing
 import sqlite3
 import stat
 import sys
+from multiprocessing.synchronize import Event
 from pathlib import Path
 
 import pytest
@@ -58,7 +59,8 @@ def test_database_file_is_private_in_a_shared_folder(tmp_path: Path) -> None:
         assert {stat.S_IMODE(file.stat().st_mode) for file in files} == {0o600}
 
 
-def write_one(path: Path, number: int) -> None:
+def write_one(path: Path, number: int, start: Event) -> None:
+    start.wait()
     with open_database(path, CLI_BUSY_TIMEOUT_MS) as conn:
         event = make_event(record_id=f"r{number}", moment_key=f"m{number}", source=HOOK)
         EventRepository(conn).record([event])
@@ -66,9 +68,11 @@ def write_one(path: Path, number: int) -> None:
 
 def test_concurrent_first_writes_all_land(database_path: Path) -> None:
     context = multiprocessing.get_context("spawn")
-    workers = [context.Process(target=write_one, args=(database_path, n)) for n in range(8)]
+    start = context.Event()
+    workers = [context.Process(target=write_one, args=(database_path, n, start)) for n in range(8)]
     for worker in workers:
         worker.start()
+    start.set()
     for worker in workers:
         worker.join()
     assert [worker.exitcode for worker in workers] == [0] * 8

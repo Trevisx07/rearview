@@ -1,11 +1,13 @@
 """Applies numbered SQL files from the schema folder, tracked by PRAGMA user_version."""
 
 import sqlite3
+import time
 from collections.abc import Iterator
 from dataclasses import dataclass
 from pathlib import Path
 
 _SCHEMA_DIR = Path(__file__).parent / "schema"
+_RETRY_S = 0.01
 
 
 class SchemaError(Exception):
@@ -34,9 +36,24 @@ def migrate(conn: sqlite3.Connection) -> None:
     if current == latest:
         return
     if current == 0:
-        conn.execute("PRAGMA journal_mode = WAL")
+        _switch_to_wal(conn)
     for migration in migrations:
         _apply(conn, migration)
+
+
+def _switch_to_wal(conn: sqlite3.Connection) -> None:
+    """SQLite ignores the busy timeout here, so wait for other first writers ourselves."""
+    timeout_ms = conn.execute("PRAGMA busy_timeout").fetchone()[0]
+    deadline = time.monotonic() + timeout_ms / 1000
+    while True:
+        try:
+            conn.execute("PRAGMA journal_mode = WAL")
+        except sqlite3.OperationalError:
+            if time.monotonic() >= deadline:
+                raise
+            time.sleep(_RETRY_S)
+        else:
+            return
 
 
 def _apply(conn: sqlite3.Connection, migration: Migration) -> None:
