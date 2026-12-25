@@ -56,6 +56,8 @@ def list_rules(_arguments: argparse.Namespace) -> int:
         for rule in found:
             print_title(rule)
             print(f"    {_describe(rule, rules.attempts(rule.rule_id))}")
+            if rule.note:
+                print(f"    note: {rule.note}")
             reason = reason_to_skip(rule)
             if reason:
                 print(f"    not replayed: {reason}")

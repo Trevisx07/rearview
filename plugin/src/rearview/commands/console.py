@@ -38,6 +38,20 @@ def existing_database() -> Iterator[sqlite3.Connection]:
         yield conn
 
 
+def is_interactive() -> bool:
+    return sys.stdin.isatty()
+
+
+def confirm(question: str) -> bool:
+    """True only if a person types the whole word yes."""
+    if not is_interactive():
+        raise CommandError("This needs your answer. Run it in a terminal. Nothing was written.")
+    try:
+        return input(f"{question} Type yes to confirm: ").strip().lower() == "yes"
+    except EOFError:
+        return False
+
+
 def paint(text: str, colour: str) -> str:
     return theme.paint(text, colour, enabled=sys.stdout.isatty() and "NO_COLOR" not in os.environ)
 

@@ -17,6 +17,8 @@ ERROR_LOG_NAME = "capture-errors.log"
 SETTINGS_NAME = "settings.toml"
 SCRATCH_DIR_NAME = "scratch"
 REPLAYS_DIR_NAME = "replays"
+ACCEPTED_DIR_NAME = "accepted"
+BACKUPS_DIR_NAME = "backups"
 MODELS_DIR_NAME = "models"
 
 # Counts text content. Stored JSON is slightly larger because of quoting.

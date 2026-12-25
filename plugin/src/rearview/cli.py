@@ -9,7 +9,7 @@ from pathlib import Path
 
 from rearview import config, theme
 from rearview.clock import parse_since
-from rearview.commands import clustering, judging, recording, replaying, rules
+from rearview.commands import clustering, deciding, judging, recording, replaying, rules
 from rearview.commands.console import CommandError, paint
 from rearview.storage.migrations import SchemaError
 
@@ -88,12 +88,36 @@ def _build_parser() -> argparse.ArgumentParser:
     list_rules = commands.add_parser("rules", help="list the rules and what the replays showed")
     list_rules.set_defaults(command=rules.list_rules)
 
+    _add_decisions(commands)
+
     status = commands.add_parser("status", help="show what each stage has done")
     status.set_defaults(command=recording.status)
 
     doctor = commands.add_parser("doctor", help="check the environment")
     doctor.set_defaults(command=recording.doctor)
     return parser
+
+
+def _add_decisions(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
+    for name, command, text in (
+        ("accept", deciding.accept, "accept a rule and print the line to add"),
+        ("reject", deciding.reject, "reject a rule"),
+    ):
+        decision = commands.add_parser(name, help=text)
+        decision.add_argument("rule", type=_positive)
+        decision.add_argument("--reason", help="why, for your own record")
+        decision.set_defaults(command=command)
+
+    flag = commands.add_parser("flag", help="attach a note to a rule, an empty one removes it")
+    flag.add_argument("rule", type=_positive)
+    flag.add_argument("note")
+    flag.set_defaults(command=deciding.flag)
+
+    apply = commands.add_parser("apply", help="write accepted rules after showing the change")
+    apply.set_defaults(command=deciding.apply)
+
+    unapply = commands.add_parser("unapply", help="remove everything apply has written")
+    unapply.set_defaults(command=deciding.unapply)
 
 
 def _since(text: str) -> str:

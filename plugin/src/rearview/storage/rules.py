@@ -56,6 +56,10 @@ class Rule:
     state: RuleState
     present_line: str
     present_in: str
+    note: str
+    decided_at: str
+    decision_reason: str
+    procedure: str
     check: JsonObject | None
 
 
@@ -170,7 +174,7 @@ class RuleRepository:
         rows = self._conn.execute(
             """
             SELECT rule_id, cluster_id, text, scope, project, kind, grading, state,
-                   present_line, present_in,
+                   present_line, present_in, note, decided_at, decision_reason, procedure,
                    (SELECT spec FROM checks
                     WHERE checks.rule_id = rules.rule_id AND problem = ''
                       AND version = check_version AND grading = 'code'
@@ -190,6 +194,10 @@ class RuleRepository:
                 state=RuleState(row["state"]),
                 present_line=row["present_line"],
                 present_in=row["present_in"],
+                note=row["note"],
+                decided_at=row["decided_at"],
+                decision_reason=row["decision_reason"],
+                procedure=row["procedure"],
                 check=json.loads(row["spec"]) if row["spec"] else None,
             )
             for row in rows
@@ -205,6 +213,15 @@ class RuleRepository:
             (rule_id,),
         )
         return [CheckAttempt(json.loads(row[0]), *row[1:]) for row in rows]
+
+    def decide(self, rule_id: int, state: RuleState, reason: str) -> None:
+        self._conn.execute(
+            "UPDATE rules SET state = ?, decided_at = ?, decision_reason = ? WHERE rule_id = ?",
+            (state, now_utc(), reason, rule_id),
+        )
+
+    def set_note(self, rule_id: int, note: str) -> None:
+        self._conn.execute("UPDATE rules SET note = ? WHERE rule_id = ?", (note, rule_id))
 
     def mark_tested(self, rule_id: int) -> None:
         """Only moves forward. A decision by the user is never undone here."""
