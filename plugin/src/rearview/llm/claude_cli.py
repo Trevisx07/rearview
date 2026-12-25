@@ -1,7 +1,6 @@
 """Runs claude -p on the user's subscription, isolated from their own setup."""
 
 import json
-import re
 import shutil
 import subprocess
 import tempfile
@@ -13,12 +12,12 @@ from pathlib import Path
 
 from rearview.config import INTERNAL_ENV
 from rearview.jsontypes import JsonObject, get_object
+from rearview.llm.results import find_api_error, read_duration_ms, read_model, read_usage
 from rearview.llm.types import (
     CallOutcome,
     ErrorKind,
     LlmError,
     LlmRequest,
-    RateLimitedError,
     Usage,
 )
 
@@ -42,9 +41,6 @@ _ISOLATION = (
     "--disable-slash-commands",
     "--no-session-persistence",
 )
-_LIMIT_TEXT = re.compile(r"\b(?:usage|session|weekly|rate|hourly)[ -]limit", re.IGNORECASE)
-_TOO_MANY_REQUESTS = 429
-_SERVER_ERROR = 500
 
 
 @dataclass(frozen=True, slots=True)
@@ -139,42 +135,14 @@ def _arguments(request: LlmRequest, session_id: str) -> list[str]:
 
 
 def _read_body(body: JsonObject, request: LlmRequest, session_id: str) -> CallOutcome:
-    usage = get_object(body, "usage")
-    models = list(get_object(body, "modelUsage"))
-    error = _find_error(body)
+    error = find_api_error(body)
+    if error is None and not get_object(body, "structured_output"):
+        error = LlmError(ErrorKind.TRANSIENT, "no structured output")
     return CallOutcome(
         session_id=session_id,
-        model=models[0] if models else request.model,
-        usage=Usage(
-            input_tokens=_count(usage, "input_tokens"),
-            cache_creation_tokens=_count(usage, "cache_creation_input_tokens"),
-            cache_read_tokens=_count(usage, "cache_read_input_tokens"),
-            output_tokens=_count(usage, "output_tokens"),
-            cost_usd=_number(body, "total_cost_usd"),
-        ),
-        duration_ms=_count(body, "duration_ms"),
+        model=read_model(body) or request.model,
+        usage=read_usage(body),
+        duration_ms=read_duration_ms(body),
         output=None if error else get_object(body, "structured_output"),
         error=error,
     )
-
-
-def _find_error(body: JsonObject) -> LlmError | None:
-    """Trust is_error, not subtype: an API error can still say success."""
-    if body.get("is_error"):
-        status = _count(body, "api_error_status")
-        if status == _TOO_MANY_REQUESTS or _LIMIT_TEXT.search(str(body.get("result", ""))):
-            return RateLimitedError()
-        kind = ErrorKind.TRANSIENT if status >= _SERVER_ERROR else ErrorKind.PERMANENT
-        return LlmError(kind, f"API error {status or 'without a status'}")
-    if not get_object(body, "structured_output"):
-        return LlmError(ErrorKind.TRANSIENT, "no structured output")
-    return None
-
-
-def _count(source: JsonObject, key: str) -> int:
-    return int(_number(source, key))
-
-
-def _number(source: JsonObject, key: str) -> float:
-    value = source.get(key)
-    return value if isinstance(value, int | float) else 0

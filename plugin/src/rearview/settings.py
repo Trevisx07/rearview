@@ -21,6 +21,15 @@ class Settings:
     min_cluster_size: int = 3
     # Euclidean distance between unit vectors, chosen with cluster --sweep.
     cluster_distance: float = 0.65
+    replay_model: str = "sonnet"
+    replay_cases: int = 5
+    replay_runs: int = 3
+    replay_parallel: int = 2
+    max_replays_per_run: int = 40
+    # Limits for one replay. A run that hits one without breaking the rule gets no grade.
+    replay_max_turns: int = 25
+    replay_timeout_s: int = 300
+    replay_budget_usd: float = 0.5
 
 
 def load_settings(home: Path) -> Settings:
