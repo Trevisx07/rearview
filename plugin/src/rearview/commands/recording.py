@@ -106,6 +106,8 @@ def _stage_lines(stages: StageStats) -> tuple[str, ...]:
         f"label    {stages.labelled} of {stages.label_sample} answered",
         f"cluster  {plural(stages.clusters, 'cluster')}, {stages.clustered:,} clustered, "
         f"{max(stages.with_rule - stages.clustered, 0):,} unclustered",
+        f"propose  {plural(stages.rules, 'rule')}",
+        f"replay   {plural(stages.rules_tested, 'rule')} tested in {plural(stages.replays, 'run')}",
         f"usage    {plural(stages.calls, 'model call')}, {stages.tokens:,} tokens, "
         f"${stages.cost_usd:.4f} estimated",
     )

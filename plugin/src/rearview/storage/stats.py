@@ -30,6 +30,9 @@ class StageStats:
     label_sample: int
     clusters: int
     clustered: int
+    rules: int
+    rules_tested: int
+    replays: int
     calls: int
     tokens: int
     cost_usd: float
@@ -80,6 +83,9 @@ def read_stage_stats(conn: sqlite3.Connection, model: str, prompt_version: str) 
             "SELECT count(*) FROM cluster_members JOIN clusters USING (cluster_id)"
             " WHERE is_active = 1",
         ),
+        rules=_scalar(conn, "SELECT count(*) FROM rules"),
+        rules_tested=_scalar(conn, "SELECT count(*) FROM rules WHERE state <> 'proposed'"),
+        replays=_scalar(conn, "SELECT count(*) FROM replay_runs WHERE problem = ''"),
         calls=calls[0],
         tokens=calls[1],
         cost_usd=calls[2],

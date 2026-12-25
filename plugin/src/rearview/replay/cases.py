@@ -79,13 +79,11 @@ def assess(
         prompt=_render_prompt(mistake, project, possible_corrections),
         has_lost_changes=bool(state.dirty or _edited(mistake.earlier)),
     )
-    problem = _find_history_problem(mistake, project, check)
-    if problem is None:
-        located = _locate(project, state)
-        if isinstance(located, Source):
-            return replace(result, source=located)
-        problem = located
-    return replace(result, problem=problem)
+    # The repository comes first, because that is the reason the user can do something about.
+    located = _locate(project, state)
+    if isinstance(located, Problem):
+        return replace(result, problem=located)
+    return replace(result, source=located, problem=_find_history_problem(mistake, project, check))
 
 
 def _render_prompt(mistake: Mistake, project: Path, possible_corrections: Set[str]) -> str:

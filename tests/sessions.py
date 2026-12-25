@@ -16,9 +16,7 @@ from rearview.storage.verdicts import Verdict, VerdictRepository
 _numbers = count(1)
 
 
-def add_correction(
-    conn: sqlite3.Connection, command: str, project: str, request: str = "add the date library"
-) -> str:
+def add_correction(conn: sqlite3.Connection, command: str, project: str, request: str) -> str:
     """One session: an ordinary turn, a request, the mistake, the correction. Returns its id."""
     session = f"session-{next(_numbers)}"
     steps: list[tuple[EventKind, dict[str, str], str | None]] = [
@@ -58,13 +56,19 @@ def add_correction(
 
 
 def add_cluster(
-    conn: sqlite3.Connection, commands: Sequence[str], projects: Sequence[str] = ()
+    conn: sqlite3.Connection,
+    commands: Sequence[str],
+    projects: Sequence[str] = (),
+    requests: Sequence[str] = (),
 ) -> int:
     """A cluster with one correction per command. Earlier clusters stay active."""
+    asked = requests or ["add the date library"] * len(commands)
     folders = projects or ["/work/demo"] * len(commands)
     members = [
-        ClusterMember(Correction(add_correction(conn, command, folder), folder, "Use bun"), "")
-        for command, folder in zip(commands, folders, strict=True)
+        ClusterMember(
+            Correction(add_correction(conn, command, folder, request), folder, "Use bun"), ""
+        )
+        for command, folder, request in zip(commands, folders, asked, strict=True)
     ]
     active = [row[0] for row in conn.execute("SELECT cluster_id FROM clusters WHERE is_active")]
     ClusterRepository(conn, "haiku", "v").replace_active(

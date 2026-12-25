@@ -9,7 +9,7 @@ from pathlib import Path
 
 from rearview import config, theme
 from rearview.clock import parse_since
-from rearview.commands import clustering, judging, recording, rules
+from rearview.commands import clustering, judging, recording, replaying, rules
 from rearview.commands.console import CommandError, paint
 from rearview.storage.migrations import SchemaError
 
@@ -81,7 +81,7 @@ def _build_parser() -> argparse.ArgumentParser:
     replay.add_argument("--runs", type=_positive, help="runs per situation, with and without")
     replay.add_argument("--dry-run", action="store_true", help="show how many calls it would make")
     replay.add_argument("--keep", action="store_true", help="keep the copies of the repositories")
-    replay.set_defaults(command=rules.replay)
+    replay.set_defaults(command=replaying.replay)
 
     list_rules = commands.add_parser("rules", help="list the rules and what the replays showed")
     list_rules.set_defaults(command=rules.list_rules)
