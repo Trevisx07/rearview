@@ -125,21 +125,50 @@ The model also drafts a check, one of `forbidden_command`, `required_command`, `
 or `required_order`. Plain code evaluates it on a list of tool calls. Patterns are limited in
 length and may not nest repetition, so a bad one cannot hang.
 
-A check must prove itself on history for free. It has to flag at least two and more than half of
-the original mistakes, and at most half of the ordinary turns in the same sessions. If it fails,
-the model gets the numbers and one more try. After that a model grades the rule. All attempts
-are stored. A new prompt replaces proposals, but never a rule that was tested or decided on.
+A check must prove itself on history for free. Two settings form the gate:
+
+| Setting | Default | Meaning |
+| --- | --- | --- |
+| `check_min_caught` | 0.7 | share of the original mistakes it must flag, and never fewer than two |
+| `check_max_false_flags` | 0.05 | share of ordinary turns in the same sessions it may flag |
+
+It must also describe behaviour. A pattern is refused if it holds a file name, a project folder or
+an option of the developer's own scripts, unless the name means the same everywhere, such as
+`package.json`. If a check fails, the model gets the numbers, a few missed and wrongly flagged
+turns, and one more try. After that a model grades the rule. All attempts are stored, and every
+surface shows the numbers of the check, also when it was refused.
+
+A rule keeps its number and text for good. If the prompt or a threshold changes, `propose` tries
+the stored check again for free and asks for a new one only if it fails. Rules that were accepted
+or rejected are left alone.
+
+`rearview flag` attaches a note to a rule, such as that its cluster mixes several mistakes.
 
 ## Replay
 
-A case is a past request together with the commit it was made on. The agent gets the request
-again, after up to three earlier requests of that session and the names of files changed so far.
-Earlier messages that might be corrections are left out, because they could state the rule.
-Nothing from after the request is included.
+A case is a past request. The agent gets it again, after up to three earlier requests of that
+session and the names of files changed so far. Earlier messages that might be corrections are
+left out, because they could state the rule. Nothing from after the request is included.
 
-Many cases cannot be repeated, and the reason is stored: the commit is unknown, files were never
-in git, the work needed the network or files elsewhere, the request had an image, or the check
-does not flag the original. A rule needs two usable cases. With fewer, nothing runs.
+Each case gets the most faithful level it allows, and the level is stored with every run:
+
+| Level | The agent finds | Used when |
+| --- | --- | --- |
+| A | the repository at the exact commit | the commit is known and still there |
+| B | files rebuilt from the transcript | no commit, but the transcript holds whole files |
+| C | an empty folder | nothing to rebuild, and a model says the request needs no files |
+
+Level B reads the transcript on disk and never changes it. It takes files the agent wrote, and
+files it read in full, up to the first action after the request that may have changed something.
+Partial reads are skipped. The text is redacted. How many files were rebuilt is stored.
+
+What a copy cannot repeat is kept as a remark on the case: files outside the project, network
+use, uncommitted changes, and why level A was not possible. A case is not usable if its request
+had an image, if it needs files and none can be rebuilt, or if the check does not flag the
+original. A rule needs two usable cases. With fewer, nothing runs. Results from different
+levels are listed apart, and the outcome says that they are mixed.
+
+`rearview doctor` warns if mistakes in the current folder could not be replayed at level A.
 
 Each case runs with and without the rule, three times each. The arms alternate and use the same
 model and prompt. The rule goes into the CLAUDE.md of the copy. A hook of ours records which
@@ -154,7 +183,8 @@ disposable copy, and run shell commands that only read. It cannot do the followi
 
 - Change the source repository. The commit is fetched into a new repository, which shares no
   files with the source and has no remote. Worktrees are not used, since they write to the
-  source. Partial clones are refused, because reading one can make git download into it.
+  source. Partial clones are refused, because reading one can make git download into it. Copies
+  at level B and C are empty repositories of their own, so git finds no history above them.
 - Read or write anywhere else, push, install, run programs or use the network. The run uses `dontAsk` mode,
   where everything that would need permission is denied. There are no MCP servers, subagents or
   web tools. Links that lead out of the copy are removed.
@@ -173,7 +203,8 @@ byte. The copy is deleted after the run unless `--keep` is given.
 ## Grading
 
 If the rule has a check, code grades the stored tool calls. Otherwise a model sees the request,
-the tool calls and the final answer of up to 12 runs, without being told which had the rule.
+the tool calls, the start of what was written and the final answer of up to 6 runs, without being
+told which had the rule.
 Grades are stored, so nothing is graded twice. A run that hit a limit without breaking the rule
 is undecided and does not count as a pass.
 
@@ -191,6 +222,39 @@ Results are counts, such as 5 of 6 with the rule and 1 of 6 without. The first t
 
 The test treats runs as independent. Runs of the same case are not quite, so with two cases an
 improvement is a sign and not a proof.
+
+## Report
+
+`report/build.py` collects one `Report` from the database, and each renderer turns it into text.
+`report/wording.py` holds the sentences they share, so the surfaces cannot disagree. Rules are
+sorted by strength of evidence: a clear outcome first, then the larger gap, then the larger
+cluster, rejected rules last.
+
+The terminal version uses colour only on a terminal without `NO_COLOR`. The HTML version is one
+file without scripts, links or remote fonts, and a content policy in the file forbids requests.
+A test opens it in Chrome and reads the network log. Each cell of a bar is one run, filled if it
+avoided the mistake and hollow if not, so no meaning rests on colour alone.
+
+By default the evidence shows the derived rule, date, project name and level of each correction.
+`--include-evidence` adds excerpts of your messages. That report says so at the top and goes to a
+file with another name, `report-private.html`.
+
+IBM Plex Sans and Plex Mono are embedded as Latin subsets. Their licence is in
+`report/fonts/OFL.txt`.
+
+## Accepting a rule
+
+`accept` and `reject` store the decision with its time and reason. `accept` prints the line and
+the file it belongs in, and saves both in `accepted/` in the data directory. It writes nothing
+else.
+
+`apply` is the only command that edits an instruction file. It keeps one marked block per file
+in line with the accepted rules: `CLAUDE.md` of the project, or of the user for rules that hold
+everywhere. It shows the change and waits for a typed yes, which needs a terminal. The old file
+is saved in `backups/`, and the new one replaces it in one step. A file that changed in the
+meantime, is not UTF-8 or has damaged markers is left alone. `unapply` takes the block out and
+leaves every other byte as it was. A file that `apply` created is removed if nothing else is in
+it.
 
 ## Where data lives
 
@@ -219,9 +283,12 @@ The root project exists so that the development venv and tools stay out of `plug
 - Redaction covers known key formats, secret-looking pairs and common phrases such as "my
   password is". A secret mentioned in another way stays.
 - A replay lacks uncommitted changes. Cases where some existed are marked, not excluded.
+- Level B has only files the agent saw or wrote as text. Datasets and other large files are
+  missing, so mistakes that depend on them, such as starting a long job, may not show up.
 - Commands that change something are denied, so a replay cannot go past the point where the
   original needed one. It shows what the agent tries first.
-- A model grades from tool calls and the answer. It does not see the content of edited files.
+- A model grades from tool calls, the answer and the start of what was written. Long files are
+  cut, and it never sees a rendered result.
 - Cluster ids belong to the current judge prompt and model. A new prompt can move many members.
 - Rows already imported are not re-parsed when the parser improves. Until a migration needs it,
   delete the database and backfill again. That loses live rows whose transcript is gone.

@@ -12,7 +12,7 @@ from fake_api import ToolCall, fake_api
 from rearview.actions import ActionLog, Outcome
 from rearview.replay import ClaudeAgent, DisposableSandbox, RunLimits
 from rearview.replay.agent import find_invalidity
-from rearview.replay.types import AgentRun, GitSource, Stop
+from rearview.replay.types import AgentRun, FileSource, GitSource, Source, Stop
 from repos import git, make_repo
 from test_sandbox import snapshot
 
@@ -40,7 +40,11 @@ class Replay:
         self.sent = ""
 
     def run(
-        self, *script: ToolCall, rule: str | None = RULE, stop_at: str = "never"
+        self,
+        *script: ToolCall,
+        rule: str | None = RULE,
+        stop_at: str = "never",
+        source: Source | None = None,
     ) -> tuple[AgentRun, str]:
         def is_decided(log: ActionLog) -> bool:
             return log.finished or any(stop_at in action.command for action in log.actions)
@@ -54,7 +58,8 @@ class Replay:
             }
             agent = ClaudeAgent(env, "sonnet", RunLimits(12, 60, 1.0), use_api_key=True)
             sandbox = DisposableSandbox(self.folder / "replays")
-            with sandbox.open(GitSource(self.source, "", self.commit, "main"), rule) as work:
+            source = source or GitSource(self.source, "", self.commit, "main")
+            with sandbox.open(source, rule) as work:
                 run = agent.run(work, "add zod", is_decided)
                 problem = find_invalidity(run, work)
             self.sent = api.sent_text
@@ -121,3 +126,18 @@ def test_run_ends_early_and_still_reports_its_cost(replay: Replay) -> None:
     assert (run.stop, problem) == (Stop.DECIDED, "")
     assert len(run.log.actions) < len(script)
     assert run.usage.input_tokens > 0
+
+
+@pytest.mark.parametrize("files", [{"src/a.py": "REBUILT CONTENT"}, {}])
+def test_rebuilt_copy_does_not_see_the_repository_around_it(
+    replay: Replay, files: dict[str, str]
+) -> None:
+    """The data directory of a development checkout lies inside a repository."""
+    make_repo(replay.folder, "2026-12-01T10:00:00Z")
+    git(replay.folder, "commit", "-q", "--allow-empty", "-m", "HISTORY AROUND IT")
+    look: ToolCall = ("Bash", {"command": "cat src/a.py; git log --oneline"})
+    run, problem = replay.run(look, source=FileSource("demo", files))
+    assert (run.stop, problem) == (Stop.FINISHED, "")
+    assert ("REBUILT CONTENT" in replay.sent) == bool(files)
+    assert "HISTORY AROUND IT" not in replay.sent
+    assert RULE in replay.sent
