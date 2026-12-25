@@ -4,7 +4,7 @@ from itertools import groupby
 from pathlib import Path
 
 from rearview.git_state import BranchHistory, GitPrecision, GitState
-from rearview.storage import GitSnapshotRepository
+from rearview.storage.git_snapshots import GitSnapshotRepository
 
 
 def infer_commits(snapshots: GitSnapshotRepository) -> int:

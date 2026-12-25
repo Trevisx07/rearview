@@ -9,7 +9,7 @@ import numpy as np
 from rearview.clustering.clusterer import Clusterer
 from rearview.clustering.embedder import Embedder, Matrix
 from rearview.clustering.identity import match_clusters
-from rearview.storage import ClusterRepository, ClusterUpdate, Correction
+from rearview.storage.clusters import ClusterRepository, ClusterUpdate, Correction
 
 
 @dataclass(frozen=True, slots=True)

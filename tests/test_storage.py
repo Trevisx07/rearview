@@ -9,8 +9,10 @@ import pytest
 from factories import PROJECT, make_event, make_prompt, make_tool
 from rearview.config import CLI_BUSY_TIMEOUT_MS
 from rearview.models import EventKind, Source
-from rearview.storage import EventRepository, SchemaError, WriteResult, open_database, read_stats
-from rearview.storage.migrations import available_migrations
+from rearview.storage.connection import open_database
+from rearview.storage.events import EventRepository, WriteResult
+from rearview.storage.migrations import SchemaError, available_migrations
+from rearview.storage.stats import read_stats
 
 HOOK, TRANSCRIPT = Source.HOOK, Source.TRANSCRIPT
 

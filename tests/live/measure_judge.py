@@ -20,7 +20,9 @@ from rearview.judge import (
     render_cases,
 )
 from rearview.llm import ClaudeCli, LlmClient, LlmRequest
-from rearview.storage import LlmCallRepository, Verdict, open_database
+from rearview.storage.connection import open_database
+from rearview.storage.llm_calls import LlmCallRepository
+from rearview.storage.verdicts import Verdict
 
 
 def problems(case: JudgeCase, verdict: Verdict | None) -> str:

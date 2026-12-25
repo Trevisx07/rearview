@@ -5,7 +5,7 @@ from pathlib import Path
 import pytest
 
 from rearview.config import CLI_BUSY_TIMEOUT_MS
-from rearview.storage import open_database
+from rearview.storage.connection import open_database
 
 
 @pytest.fixture

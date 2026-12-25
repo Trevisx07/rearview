@@ -44,6 +44,20 @@ OPEN_PEM = f"-----BEGIN PRIVATE KEY-----\n{ALNUM}\n{ALNUM}"
         pytest.param("tool --api-key hunter2", "hunter2", id="flag-with-space"),
         pytest.param("tool --token=hunter2", "hunter2", id="flag-with-equals"),
         pytest.param("apiKey := hunter2", "hunter2", id="camel-case"),
+        pytest.param("the password is hunter", "hunter", id="prose-is"),
+        pytest.param("My password for the admin panel is hunter2.", "hunter2", id="prose-for"),
+        pytest.param("pwd: hunter2", "hunter2", id="pwd-colon"),
+        pytest.param("pwd = Sommer!23", "Sommer!23", id="pwd-equals"),
+        pytest.param("login sam pass: hunter2", "hunter2", id="pass-colon"),
+        pytest.param("user sam, password Hunter@2 on prod", "Hunter@2", id="prose-adjacent"),
+        pytest.param("change the password to hunter2 please", "hunter2", id="prose-to"),
+        pytest.param("the password is `correct horse`", "correct horse", id="backtick"),
+        pytest.param("password for the db: `hunter`", "hunter", id="backtick-colon"),
+        pytest.param("use the passphrase `hunter` for it", "hunter", id="backtick-adjacent"),
+        pytest.param("password was 'hunter' before", "hunter", id="prose-quoted"),
+        pytest.param('{"text": "the password is hunter"}', "hunter", id="prose-in-json"),
+        pytest.param("the api key is " + ALNUM[:12], ALNUM[:12], id="prose-key"),
+        pytest.param("PASSWORD IS HUNTER2", "HUNTER2", id="prose-upper"),
     ],
 )
 def test_secrets_are_removed(text: str, secret: str) -> None:
@@ -66,6 +80,17 @@ def test_secrets_are_removed(text: str, secret: str) -> None:
         "the bearer of news",
         "http://localhost:8080/path",
         "sk-learn is fine",
+        "the password is required",
+        "the password is not stored, it is hashed",
+        "password to log in",
+        "is the password wrong?",
+        "all tests pass: 12 passed",
+        "pass the `config` object",
+        "PWD=/work/demo",
+        "pwd && ls",
+        "see the password field in `forms/login.py`",
+        "the token is expired",
+        "the secret is out",
     ],
 )
 def test_ordinary_text_is_untouched(text: str) -> None:
@@ -77,7 +102,10 @@ def test_text_around_a_secret_survives() -> None:
 
 
 def test_redaction_is_idempotent() -> None:
-    once = redact_text(f"DB_PASSWORD=hunter2 {PEM} --token abcdef Authorization: Bearer {ALNUM}")
+    prose = "the password is `hunter` pwd: hunter2 password Hunter@2"
+    once = redact_text(
+        f"DB_PASSWORD=hunter2 {PEM} --token abcdef {prose} Authorization: Bearer {ALNUM}"
+    )
     assert redact_text(once) == once
 
 
@@ -98,7 +126,10 @@ def test_nested_values_are_redacted_by_key_and_by_content() -> None:
     }
 
 
-@pytest.mark.parametrize("chunk", ["a", "eyJ-", "token", "://", "-----BEGIN A-----", "sk-", '="'])
+@pytest.mark.parametrize(
+    "chunk",
+    ["a", "eyJ-", "token", "://", "-----BEGIN A-----", "sk-", '="', "password is ", "pwd `"],
+)
 def test_hostile_input_is_processed_quickly(chunk: str) -> None:
     text = chunk * (400_000 // len(chunk))
     started = time.perf_counter()

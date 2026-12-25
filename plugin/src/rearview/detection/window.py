@@ -4,6 +4,7 @@ from collections.abc import Sequence
 
 from rearview.detection.timeline import TOOL_KINDS, SessionTimeline, tool_input
 from rearview.models import DeniedBy, EventKind
+from rearview.redact import redact_text
 from rearview.storage.moments import Moment
 
 # About 1,500 tokens at four characters per token.
@@ -27,7 +28,8 @@ def build_window(session: SessionTimeline, anchor: int) -> str:
     request = "[none]" if request_at is None else _clip(_text(moments[request_at]), _REQUEST_CHARS)
     before = _describe(session.turn_before(anchor), _ACTIONS_BEFORE, keep_last=True)
     after = _describe_next(moments[anchor + 1 :])
-    return "\n\n".join(
+    # The parts are redacted already, but joining lines can bring a secret into view.
+    window = "\n\n".join(
         (
             f"REQUEST\n{request}",
             f"AGENT DID\n{before or '[nothing yet]'}",
@@ -35,6 +37,7 @@ def build_window(session: SessionTimeline, anchor: int) -> str:
             f"WHAT HAPPENED NEXT\n{after or '[nothing recorded]'}",
         )
     )
+    return redact_text(window)
 
 
 def _correction(moment: Moment) -> str:

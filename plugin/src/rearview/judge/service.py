@@ -13,7 +13,7 @@ from rearview.llm import (
     LlmRequest,
     RateLimitedError,
 )
-from rearview.storage import Verdict, VerdictRepository
+from rearview.storage.verdicts import Verdict, VerdictRepository
 
 
 @dataclass(slots=True)

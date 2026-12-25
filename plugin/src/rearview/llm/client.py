@@ -10,7 +10,7 @@ from rearview.llm.types import (
     LlmRequest,
     Transport,
 )
-from rearview.storage import LlmCall, LlmCallRepository
+from rearview.storage.llm_calls import LlmCall, LlmCallRepository
 
 
 class LlmClient:

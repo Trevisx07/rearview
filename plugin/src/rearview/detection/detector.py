@@ -1,6 +1,5 @@
 """Searches new and changed sessions with every heuristic."""
 
-import hashlib
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, field
@@ -10,7 +9,8 @@ from rearview.config import ACTIVE_SESSION_MINUTES
 from rearview.detection.heuristics import Heuristic
 from rearview.detection.timeline import SessionTimeline
 from rearview.detection.window import build_window
-from rearview.storage import Candidate, CandidateRepository
+from rearview.storage.candidates import Candidate, CandidateRepository
+from rearview.storage.redaction import window_hash
 
 
 @dataclass(slots=True)
@@ -64,8 +64,17 @@ def _find_candidates(
                 candidate_id=moment.record_id,
                 occurred_at=moment.occurred_at,
                 window=window,
-                window_hash=hashlib.sha256(window.encode("utf-8", "replace")).hexdigest(),
+                window_hash=window_hash(window),
                 signals=fired,
             )
         )
     return candidates
+
+
+def rebuild_windows(repository: CandidateRepository, session_id: str) -> dict[str, str]:
+    """Build the windows of a session again from its stored events, by candidate id."""
+    timeline = SessionTimeline(repository.moments(session_id), ())
+    return {
+        moment.record_id: build_window(timeline, position)
+        for position, moment in enumerate(timeline.moments)
+    }

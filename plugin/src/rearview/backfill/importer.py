@@ -11,7 +11,7 @@ from rearview.backfill.discovery import Transcript
 from rearview.backfill.parser import TranscriptParser
 from rearview.config import BACKFILL_BATCH_SIZE
 from rearview.models import Event
-from rearview.storage import WriteResult
+from rearview.storage.events import WriteResult
 
 
 class EventSink(Protocol):

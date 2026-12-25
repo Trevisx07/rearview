@@ -5,10 +5,14 @@ import sqlite3
 import sys
 from collections.abc import Iterable, Iterator
 from contextlib import contextmanager
+from functools import partial
 from pathlib import Path
 
 from rearview import config, theme
-from rearview.storage import open_database
+from rearview.detection import rebuild_windows
+from rearview.storage.candidates import CandidateRepository
+from rearview.storage.connection import open_database
+from rearview.storage.redaction import refresh_redaction
 
 _BYTES_PER_MB = 1024 * 1024
 
@@ -27,6 +31,10 @@ def existing_database() -> Iterator[sqlite3.Connection]:
     if not path.exists():
         raise CommandError(f"No database yet. Run {config.PRODUCT_NAME} init.")
     with open_database(path, config.CLI_BUSY_TIMEOUT_MS) as conn:
+        repository = CandidateRepository(conn)
+        cleaned = refresh_redaction(conn, partial(rebuild_windows, repository))
+        if cleaned:
+            print_note(f"Applied newer redaction rules to {plural(cleaned, 'stored event')}.")
         yield conn
 
 

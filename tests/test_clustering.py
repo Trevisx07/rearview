@@ -18,14 +18,10 @@ from rearview.clustering import (
     match_clusters,
     update_clusters,
 )
-from rearview.storage import (
-    Candidate,
-    CandidateRepository,
-    ClusterRepository,
-    EventRepository,
-    Verdict,
-    VerdictRepository,
-)
+from rearview.storage.candidates import Candidate, CandidateRepository
+from rearview.storage.clusters import ClusterRepository
+from rearview.storage.events import EventRepository
+from rearview.storage.verdicts import Verdict, VerdictRepository
 
 TOPICS = {"bun": 0, "tests": 1, "push": 2}
 

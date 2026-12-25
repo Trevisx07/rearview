@@ -4,7 +4,7 @@ import random
 from collections import Counter
 from collections.abc import Sequence
 
-from rearview.storage import JudgedCandidate, SampledCandidate
+from rearview.storage.labels import JudgedCandidate, SampledCandidate
 
 _SEED = 50
 

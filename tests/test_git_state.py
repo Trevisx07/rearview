@@ -13,7 +13,9 @@ from rearview.backfill import discover, infer_commits, run_backfill
 from rearview.capture import run
 from rearview.config import CLI_BUSY_TIMEOUT_MS, DATABASE_NAME, HOME_ENV
 from rearview.git_state import GitPrecision, GitState, read_git_state
-from rearview.storage import EventRepository, GitSnapshotRepository, open_database
+from rearview.storage.connection import open_database
+from rearview.storage.events import EventRepository
+from rearview.storage.git_snapshots import GitSnapshotRepository
 from repos import git, make_repo
 from transcripts import TranscriptBuilder
 

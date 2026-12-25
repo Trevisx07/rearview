@@ -64,3 +64,9 @@ def test_huge_sessions_stay_within_the_cap() -> None:
     assert len(text) <= MAX_WINDOW_CHARS
     assert "earlier actions" in text
     assert "USER THEN\nno no" in text
+
+
+def test_secret_that_appears_only_when_lines_are_joined_is_redacted() -> None:
+    builder = TimelineBuilder().user("go").tool("Bash", command="echo password is\n\n\n\n\nhunter")
+    builder.user("no")
+    assert "hunter" not in build_window(SessionTimeline(builder.moments, ()), 2)

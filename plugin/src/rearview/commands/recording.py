@@ -23,15 +23,11 @@ from rearview.commands.console import (
 from rearview.doctor import Tools, installed_version, run_checks
 from rearview.judge import PROMPT_VERSION
 from rearview.settings import load_settings
-from rearview.storage import (
-    EventRepository,
-    GitSnapshotRepository,
-    StageStats,
-    internal_session_ids,
-    open_database,
-    read_stage_stats,
-    read_stats,
-)
+from rearview.storage.connection import open_database
+from rearview.storage.events import EventRepository
+from rearview.storage.git_snapshots import GitSnapshotRepository
+from rearview.storage.llm_calls import internal_session_ids
+from rearview.storage.stats import StageStats, read_stage_stats, read_stats
 
 
 def init(_arguments: argparse.Namespace) -> int:

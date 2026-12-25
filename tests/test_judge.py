@@ -9,7 +9,9 @@ from factories import make_event
 from rearview.jsontypes import JsonObject
 from rearview.judge import CATEGORIES, PROMPT_VERSION, VERDICT_SCHEMA, judge, render_cases
 from rearview.llm import ErrorKind, LlmError, LlmRequest, RateLimitedError
-from rearview.storage import Candidate, CandidateRepository, EventRepository, VerdictRepository
+from rearview.storage.candidates import Candidate, CandidateRepository
+from rearview.storage.events import EventRepository
+from rearview.storage.verdicts import VerdictRepository
 
 
 def verdict(number: int, **changes: Any) -> dict[str, Any]:

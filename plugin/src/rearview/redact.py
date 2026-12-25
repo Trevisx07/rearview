@@ -28,6 +28,27 @@ _VALUE = (
     rf"|(?![\"']\$|\\)[\"']?{_NOT_A_SECRET}[^\s\"'&]+)"
 )
 
+# Raise this when a rule is added, so that text stored earlier is redacted again.
+REDACTION_VERSION = 2
+
+# Passwords in prose. Removing a harmless word now and then is better than storing a password.
+_PASSWORD_WORD = r"(?<![A-Za-z0-9_$./-])(?:password|passwd|passphrase|passcode|pwd)(?![A-Za-z0-9_])"
+_PURPOSE = r"(?:\s+(?:for|of|on|in|to)\s+[^\n.:;,`\"']{1,40}?)?"
+_NOT_A_PASSWORD = (
+    r"(?!\[REDACTED:|[~/$]"
+    r"|(?:not?|now|required|wrong|(?:in)?correct|(?:in)?valid|missing|empty|needed|set|stored|being"
+    r"|the|an?|in|on|never|always|same|too|also|still|hashed|encrypted|expired|optional|mandatory"
+    r"|different|saved|sent|used|only|at|given|provided|changed|reset|unknown|hidden|redacted|blank"
+    r"|null|none|true|false|ok|okay|fine|weak|strong|protected|exposed|leaked|visible|hard-?coded"
+    r"|your|my|our|their|his|her|this|that|it|what|where|asked|shown|plain|plaintext|here|there"
+    r"|working|failing|str|string|bool|int|undefined)(?![A-Za-z0-9_@!#$%&*-]))"
+)
+_WORD = r"[^\s\"'`\\,;]{2,255}[^\s\"'`\\,;.:!?)]"
+_MIXED_WORD = (
+    rf"(?=[^\s\"'`\\,;]{{0,255}}(?:[0-9@!#$%&*]))(?=[^\s\"'`\\,;]{{0,255}}[A-Za-z]){_WORD}"
+)
+_FILE_NAME = r"(?![\w./-]{1,200}\.[a-z]{1,5}`)"
+
 _SECRET_KEY = re.compile(_SECRET_WORD, re.IGNORECASE)
 
 
@@ -131,9 +152,44 @@ _RULES = (
 )
 
 
+# Applied after _RULES. Each keeps group 1 and removes the rest of the match.
+_PROSE_RULES = tuple(
+    _Rule(hints, re.compile(pattern, re.IGNORECASE), _after_prefix("secret"))
+    for hints, pattern in (
+        (
+            ("passw", "passphrase", "passcode", "pwd"),
+            rf"({_PASSWORD_WORD}[^\n`]{{0,40}}?`)(?!\[REDACTED:){_FILE_NAME}[^`\n]{{3,128}}(?=`)",
+        ),
+        (
+            ("passw", "passphrase", "passcode", "pwd"),
+            rf"({_PASSWORD_WORD}{_PURPOSE}\s{{0,3}}(?:\b(?:is|was|to|as)\b|[:=])\s{{0,3}}[\"'])"
+            rf"(?!\[REDACTED:)[^\"'\\\n]{{3,128}}(?=[\"'])",
+        ),
+        (
+            ("passw", "passphrase", "passcode", "pwd"),
+            rf"({_PASSWORD_WORD}{_PURPOSE}\s{{0,3}}(?:\b(?:is|was)\b|[:=])\s{{0,3}})"
+            rf"{_NOT_A_PASSWORD}{_WORD}",
+        ),
+        (
+            ("passw", "passphrase", "passcode"),
+            rf"({_PASSWORD_WORD}\s{{1,3}}(?:(?:to|as)\s{{1,3}})?){_NOT_A_PASSWORD}{_MIXED_WORD}",
+        ),
+        (
+            ("pass:", "pass=", "pw:", "pw="),
+            rf"((?<![A-Za-z0-9_$./-])(?:pass|pw)[:=]\s{{0,3}}){_NOT_A_PASSWORD}{_MIXED_WORD}",
+        ),
+        (
+            ("token is", "secret is", "key is"),
+            r"(\b(?:token|secret|(?:api|access|private|secret)[ _-]?key) is\s{1,3})"
+            r"(?=[^\s\"'`\\]{0,64}[0-9])(?=[^\s\"'`\\]{0,64}[A-Za-z])[^\s\"'`\\,;]{8,512}",
+        ),
+    )
+)
+
+
 def redact_text(text: str) -> str:
     lowered = text.lower()
-    for rule in _RULES:
+    for rule in (*_RULES, *_PROSE_RULES):
         if any(hint in lowered for hint in rule.hints):
             text = rule.pattern.sub(rule.replacement, text)
     return text

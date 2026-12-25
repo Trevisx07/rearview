@@ -5,7 +5,7 @@ from typing import Any
 
 from rearview.backfill import DryRunSink, discover, run_backfill
 from rearview.capture.normalize import event_from_hook
-from rearview.storage import EventRepository, WriteResult
+from rearview.storage.events import EventRepository, WriteResult
 from transcripts import PROJECT, TranscriptBuilder
 
 SINCE = "2026-12-01T10:00:02.000Z"

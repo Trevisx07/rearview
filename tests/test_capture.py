@@ -2,6 +2,7 @@ import json
 import os
 import subprocess
 import sys
+import time
 from io import BytesIO
 from pathlib import Path
 from typing import Any
@@ -20,9 +21,19 @@ from rearview.config import (
     PROJECT_DIR_ENV,
 )
 from rearview.models import DeniedBy, Event, EventKind, PromptOrigin
-from rearview.storage import open_database
+from rearview.storage.connection import open_database
 
 PLUGIN_DIR = Path(__file__).parents[1] / "plugin"
+HOOK = PLUGIN_DIR / "hooks" / "capture.py"
+PROMPT_PAYLOAD = {
+    "session_id": "s1",
+    "prompt_id": "p1",
+    "cwd": "/work/demo",
+    "hook_event_name": "UserPromptSubmit",
+    "prompt": "hello",
+}
+# On top of bare Python. It takes about 45 ms on the development machine.
+HOOK_BUDGET_S = 0.090
 NOW = "2026-12-01T10:00:00.000Z"
 COMMON = {
     "session_id": "s1",
@@ -228,7 +239,7 @@ def test_hook_imports_only_the_standard_library(tmp_path: Path) -> None:
     probe = (
         "import sys, os, io, runpy\n"
         f"sys.stdin = io.TextIOWrapper(io.BytesIO({json.dumps(hook('Stop'))!r}.encode()))\n"
-        f"runpy.run_path({str(PLUGIN_DIR / 'hooks' / 'capture.py')!r}, run_name='__main__')\n"
+        f"runpy.run_path({str(HOOK)!r}, run_name='__main__')\n"
         "roots = {name.split('.')[0] for name in sys.modules}\n"
         "print(sorted(r for r in roots - sys.stdlib_module_names if not r.startswith('__')))\n"
     )
@@ -240,6 +251,57 @@ def test_hook_imports_only_the_standard_library(tmp_path: Path) -> None:
         env={**os.environ, HOME_ENV: str(tmp_path)},
     )
     assert result.stdout.strip() == "['rearview']"
+
+
+def test_hook_loads_only_the_modules_it_needs(tmp_path: Path) -> None:
+    """Every module costs start-up time, so an addition here has to be deliberate."""
+    probe = f"import sys, runpy; runpy.run_path({str(HOOK)!r}); print(*sorted(sys.modules))"
+    result = subprocess.run(
+        [sys.executable, "-I", "-S", "-c", probe],
+        input=json.dumps(PROMPT_PAYLOAD),
+        env={**os.environ, HOME_ENV: str(tmp_path)},
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    ours = {name.removeprefix("rearview.") for name in result.stdout.split() if "rearview." in name}
+    assert ours == {
+        "capture",
+        "capture.entrypoint",
+        "capture.normalize",
+        "clock",
+        "config",
+        "git_state",
+        "jsontypes",
+        "models",
+        "payload",
+        "prompts",
+        "redact",
+        "storage",
+        "storage.connection",
+        "storage.events",
+        "storage.git_snapshots",
+        "storage.migrations",
+    }
+
+
+def test_hook_stays_within_its_time_budget(tmp_path: Path) -> None:
+    """Compares with bare Python on the same machine. The best of several runs ignores noise."""
+
+    def best(*arguments: str) -> float:
+        times = []
+        for _ in range(10):
+            started = time.perf_counter()
+            subprocess.run(
+                [sys.executable, "-I", "-S", *arguments],
+                input=json.dumps(PROMPT_PAYLOAD).encode(),
+                env={**os.environ, HOME_ENV: str(tmp_path)},
+                check=True,
+            )
+            times.append(time.perf_counter() - started)
+        return min(times)
+
+    assert best(str(HOOK)) - best("-c", "pass") < HOOK_BUDGET_S
 
 
 def test_every_hook_uses_the_same_isolated_command() -> None:

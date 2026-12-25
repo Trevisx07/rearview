@@ -7,7 +7,8 @@ from factories import make_prompt
 from rearview.backfill import discover, run_backfill
 from rearview.detection import HEURISTICS, detect
 from rearview.models import Source
-from rearview.storage import CandidateRepository, EventRepository
+from rearview.storage.candidates import CandidateRepository
+from rearview.storage.events import EventRepository
 from transcripts import REJECTED, TranscriptBuilder
 
 LATER = "2026-12-20T00:00:00.000Z"

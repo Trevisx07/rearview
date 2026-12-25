@@ -1,6 +1,7 @@
 """Reads one hook event from stdin and stores it."""
 
 import json
+import sqlite3
 from collections.abc import Mapping
 from pathlib import Path
 from typing import BinaryIO
@@ -8,9 +9,9 @@ from typing import BinaryIO
 from rearview import config
 from rearview.capture.normalize import event_from_hook
 from rearview.clock import now_utc
-from rearview.git_state import read_git_state
-from rearview.models import EventKind
-from rearview.storage import EventRepository, GitSnapshotRepository, open_database
+from rearview.models import Event, EventKind
+from rearview.storage.connection import open_database
+from rearview.storage.events import EventRepository
 
 _KINDS_WITH_GIT_STATE = (EventKind.SESSION_STARTED, EventKind.USER_PROMPT)
 
@@ -38,9 +39,17 @@ def _capture(stdin: BinaryIO, env: Mapping[str, str], home: Path) -> None:
         EventRepository(conn).record([event])
         # Stored after the event, so a slow repository can never cost the event itself.
         if event.kind in _KINDS_WITH_GIT_STATE:
-            state = read_git_state(Path(event.cwd), config.GIT_TIMEOUT_S)
-            if state is not None:
-                GitSnapshotRepository(conn).record(event.session_id, event.occurred_at, state)
+            _record_git_state(conn, event)
+
+
+def _record_git_state(conn: sqlite3.Connection, event: Event) -> None:
+    # Imported here because tool events are the most frequent and never need git.
+    from rearview.git_state import read_git_state  # noqa: PLC0415
+    from rearview.storage.git_snapshots import GitSnapshotRepository  # noqa: PLC0415
+
+    state = read_git_state(Path(event.cwd), config.GIT_TIMEOUT_S)
+    if state is not None:
+        GitSnapshotRepository(conn).record(event.session_id, event.occurred_at, state)
 
 
 def _log_failure(home: Path, error: Exception) -> None:

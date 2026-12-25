@@ -14,7 +14,7 @@ from rearview.commands.console import (
 )
 from rearview.judge import PROMPT_VERSION
 from rearview.settings import load_settings
-from rearview.storage import ClusterRepository
+from rearview.storage.clusters import ClusterRepository
 
 
 def cluster(_arguments: argparse.Namespace) -> int:

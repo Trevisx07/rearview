@@ -10,7 +10,8 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rearview import config
-from rearview.storage import SchemaError, open_database
+from rearview.storage.connection import open_database
+from rearview.storage.migrations import SchemaError
 
 _MIN_PYTHON = (3, 11)
 # The Interrupt hook event first shipped in this version.

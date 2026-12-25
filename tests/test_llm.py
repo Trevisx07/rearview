@@ -20,7 +20,7 @@ from rearview.llm import (
     Usage,
 )
 from rearview.llm.claude_cli import Completed
-from rearview.storage import LlmCallRepository
+from rearview.storage.llm_calls import LlmCallRepository
 
 REQUEST = LlmRequest(
     purpose="test",

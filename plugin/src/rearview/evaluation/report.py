@@ -4,7 +4,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from math import sqrt
 
-from rearview.storage import EvaluatedCase
+from rearview.storage.labels import EvaluatedCase
 
 _Z_95 = 1.959964
 
