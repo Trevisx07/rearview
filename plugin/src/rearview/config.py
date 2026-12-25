@@ -1,0 +1,55 @@
+"""Single source of truth for the product name, file locations and limits."""
+
+from collections.abc import Mapping
+from pathlib import Path
+
+PRODUCT_NAME = "rearview"
+
+HOME_ENV = f"{PRODUCT_NAME.upper()}_HOME"
+INTERNAL_ENV = f"{PRODUCT_NAME.upper()}_INTERNAL"
+PLUGIN_DATA_ENV = "CLAUDE_PLUGIN_DATA"
+CLAUDE_CONFIG_ENV = "CLAUDE_CONFIG_DIR"
+PROJECT_DIR_ENV = "CLAUDE_PROJECT_DIR"
+
+DEV_DIR_NAME = f".{PRODUCT_NAME}-dev"
+DATABASE_NAME = f"{PRODUCT_NAME}.db"
+ERROR_LOG_NAME = "capture-errors.log"
+
+# Counts text content. Stored JSON is slightly larger because of quoting.
+MAX_PAYLOAD_BYTES = 8 * 1024
+MAX_ERROR_LOG_BYTES = 64 * 1024
+BACKFILL_BATCH_SIZE = 500
+
+# The hook must give up quickly. A missed event is recovered later by backfill.
+HOOK_BUSY_TIMEOUT_MS = 1_000
+CLI_BUSY_TIMEOUT_MS = 10_000
+
+PLUGIN_ROOT = Path(__file__).resolve().parents[2]
+
+
+class ConfigError(Exception):
+    """The environment does not say where data should live."""
+
+
+def claude_config_dir(env: Mapping[str, str]) -> Path:
+    override = env.get(CLAUDE_CONFIG_ENV)
+    return Path(override) if override else Path.home() / ".claude"
+
+
+def resolve_home(env: Mapping[str, str], plugin_root: Path = PLUGIN_ROOT) -> Path:
+    """Return the data directory: explicit override, development checkout, then plugin data."""
+    override = env.get(HOME_ENV)
+    if override:
+        return Path(override).expanduser().absolute()
+    if _is_development_checkout(env, plugin_root):
+        return plugin_root.parent / DEV_DIR_NAME
+    plugin_data = env.get(PLUGIN_DATA_ENV)
+    if plugin_data:
+        return Path(plugin_data)
+    raise ConfigError(f"No data directory found. Set {HOME_ENV} to a folder you can write to.")
+
+
+def _is_development_checkout(env: Mapping[str, str], plugin_root: Path) -> bool:
+    # Claude Code clones marketplaces with their .git folder, so .git alone is not proof.
+    managed_by_claude = plugin_root.is_relative_to(claude_config_dir(env) / "plugins")
+    return (plugin_root.parent / ".git").exists() and not managed_by_claude
