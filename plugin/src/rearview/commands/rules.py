@@ -47,6 +47,7 @@ def list_rules(_arguments: argparse.Namespace) -> int:
         lines = [wording.describe_scope(rule), wording.describe_result(rule)]
         lines += [wording.describe_cases(rule.evidence), wording.describe_grading(rule.check)]
         lines += [f"Note: {rule.note}"] if rule.note else []
+        lines += [rule.decision] if rule.decision else []
         for line in lines:
             print_note(f"    {line}")
     return 0

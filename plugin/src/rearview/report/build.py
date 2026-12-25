@@ -77,6 +77,7 @@ class ReportBuilder:
             kind="skill" if rule.kind == "skill" else "rule",
             corrections=len(cases),
             note=rule.note,
+            decision=_describe_decision(rule),
             skipped="" if runs else reason_to_skip(rule),
             check=pick_check(rule, self._rules.attempts(rule.rule_id)),
             summary=summarize(runs) if runs or lacks_cases else None,
@@ -131,6 +132,13 @@ def pick_check(rule: Rule, attempts: Sequence[CheckAttempt]) -> CheckNumbers | N
     return CheckNumbers(
         best.flagged_cases, best.cases, best.flagged_others, best.others, rule.check is not None
     )
+
+
+def _describe_decision(rule: Rule) -> str:
+    if not rule.decided_at:
+        return ""
+    reason = f": {rule.decision_reason}" if rule.decision_reason else ""
+    return f"{rule.state.capitalize()} on {rule.decided_at[:10]}{reason}"
 
 
 def _weakness(rule: RuleReport) -> tuple[bool, int, float, int, int]:

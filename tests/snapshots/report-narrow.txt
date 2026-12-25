@@ -77,6 +77,8 @@ Only the replays are real runs.
      be written.
      Note: Mixed cluster: one of the two
      corrections is about tone.
+     Rejected on 2026-12-01: it mixes two
+     complaints
 
 ■ avoided the mistake, □ repeated it.
 rearview report --html explains the methods

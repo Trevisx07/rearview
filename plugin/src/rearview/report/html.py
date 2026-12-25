@@ -103,6 +103,8 @@ def _rule(rule: RuleReport) -> Iterator[str]:
     yield f'<p class="quiet small">{escape(wording.describe_grading(rule.check))}</p>'
     if rule.note:
         yield f'<p class="note small">{escape(rule.note)}</p>'
+    if rule.decision:
+        yield f'<p class="note small">{escape(rule.decision)}</p>'
     steps = " or ".join(f"<code>{escape(step)}</code>" for step in wording.next_step(rule))
     if steps:
         yield f'<p class="decide quiet small">Decide with {steps}</p>'

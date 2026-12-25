@@ -49,6 +49,7 @@ class RuleReport:
     kind: str
     corrections: int
     note: str
+    decision: str
     skipped: str
     check: CheckNumbers | None
     summary: Summary | None

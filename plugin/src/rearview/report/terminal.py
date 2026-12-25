@@ -73,6 +73,8 @@ class TerminalRenderer:
         yield from self._wrap(wording.describe_grading(rule.check), theme.GREY)
         if rule.note:
             yield from self._wrap(f"Note: {rule.note}", "")
+        if rule.decision:
+            yield from self._wrap(rule.decision, "")
         for item in rule.evidence:
             if item.excerpt:
                 yield from self._excerpt(item)

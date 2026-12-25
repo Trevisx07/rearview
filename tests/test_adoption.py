@@ -1,5 +1,6 @@
 """Accepting rules and writing them, in temporary folders only."""
 
+import re
 import sqlite3
 import stat
 from collections.abc import Iterator
@@ -63,6 +64,8 @@ def test_accept_prints_the_line_and_writes_no_instructions(
     assert "- Use bun." in output.splitlines()
     assert str(claude / "CLAUDE.md") in output
     assert state(database, 1) == ("accepted", "it works", True)
+    main(["report"])
+    assert re.search(r"Accepted on [\d-]{10}: it works", capsys.readouterr().out)
     assert "- Use bun." in (tmp_path / "home" / "accepted" / "rule-1.md").read_text()
     assert list(claude.iterdir()) == []
 
