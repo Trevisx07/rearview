@@ -1,0 +1,8 @@
+#!/bin/sh
+# Runs the command line of an installed plugin or a checkout, from any folder.
+set -eu
+root=$(CDPATH='' cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd)
+# Not inside the plugin, which Claude Code replaces on every update.
+UV_PROJECT_ENVIRONMENT="${XDG_CACHE_HOME:-$HOME/.cache}/rearview/venv"
+export UV_PROJECT_ENVIRONMENT
+exec uv run --quiet --frozen --project "$root" --extra cluster rearview "$@"

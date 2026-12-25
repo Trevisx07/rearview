@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>rearview report</title>
+<title>Synthetic demo, rearview report</title>
 <style>
 @font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url(data:font/woff2;base64,FONT) }
 @font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url(data:font/woff2;base64,FONT) }
@@ -30,7 +30,8 @@ header { display: flex; flex-wrap: wrap; justify-content: space-between; align-i
 .headline { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; margin: 24px 0 48px; border: solid var(--line); border-width: 1px 0; }
 .headline div { display: flex; flex-direction: column-reverse; padding: 16px 0; }
 .headline .number { margin: 0; font-size: 32px; line-height: 40px; }
-.warning { margin-top: 24px; padding: 8px 16px; border: 1px solid var(--bad); }
+.notice, .warning { margin-top: 24px; padding: 8px 16px; border: 1px solid var(--quiet); }
+.warning { border-color: var(--bad); }
 
 .rule { margin-bottom: 24px; padding: 24px; background: var(--surface); border: 1px solid var(--line); }
 .title { display: grid; grid-template-columns: 40px 1fr; }
@@ -90,6 +91,7 @@ blockquote { margin: 8px 0 0; padding-left: 16px; border-left: 1px solid var(--l
 <path d="M20 1v6M6 7h28a4 4 0 0 1 4 5l-2 9a5 5 0 0 1-5 4H9a5 5 0 0 1-5-4l-2-9a4 4 0 0 1 4-5z" stroke="#E4E2DE" stroke-width="2"/>
 <rect x="25" y="13" width="6" height="6" fill="#E8A33D"/></svg>rearview</h1>
 <time class="quiet small">2026-12-01</time></header>
+<p class="notice" role="note">Synthetic demo data. The project, the sessions and the corrections are made up. Only the replays are real runs.</p>
 <dl class="headline">
 <div><dt class="quiet small">corrections found</dt><dd class="number">148</dd></div>
 <div><dt class="quiet small">recurring mistakes</dt><dd class="number">6</dd></div>

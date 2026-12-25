@@ -41,7 +41,7 @@ def init(_arguments: argparse.Namespace) -> int:
 
 def backfill(arguments: argparse.Namespace) -> int:
     home = data_dir()
-    projects_dir = config.claude_config_dir(os.environ) / "projects"
+    projects_dir = config.history_dir(home, os.environ) / "projects"
     project = str(arguments.project.expanduser().resolve()) if arguments.project else None
     transcripts = list(discover(projects_dir, project, arguments.since))
     if not transcripts:

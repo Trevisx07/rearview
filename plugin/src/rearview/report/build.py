@@ -35,11 +35,13 @@ class ReportBuilder:
         judge_version: str,
         replay_version: str,
         include_evidence: bool,
+        is_synthetic: bool,
     ) -> None:
         self._conn = conn
         self._settings = settings
         self._judge_version = judge_version
         self._include_evidence = include_evidence
+        self._is_synthetic = is_synthetic
         self._rules = RuleRepository(conn)
         self._replays = ReplayRepository(conn, settings.replay_model, replay_version)
 
@@ -59,6 +61,7 @@ class ReportBuilder:
                 self._settings.check_min_caught,
                 self._settings.check_max_false_flags,
             ),
+            is_synthetic=self._is_synthetic,
         )
 
     def _build_rule(self, rule: Rule) -> RuleReport:

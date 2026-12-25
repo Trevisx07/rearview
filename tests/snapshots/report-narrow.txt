@@ -1,4 +1,7 @@
 rearview  148 corrections found, 6 recurring mistakes, 3 rules replayed, 1 rule that helped
+Synthetic demo data. The project, the
+sessions and the corrections are made up.
+Only the replays are real runs.
 
   1  Install packages with bun. Never use
      npm or yarn in this project.

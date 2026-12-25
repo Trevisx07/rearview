@@ -102,4 +102,5 @@ def sample_report(*, private: bool = False) -> Report:
             ),
         ],
         methods=Methods("sonnet", 3, 42, 1, 0.7, 0.05),
+        is_synthetic=True,
     )

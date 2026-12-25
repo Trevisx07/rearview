@@ -33,6 +33,8 @@ class TerminalRenderer:
     def _lines(self, report: Report) -> Iterator[str]:
         numbers = ", ".join(f"{count:,} {label}" for count, label in wording.headline(report))
         yield f"{self._paint(PRODUCT_NAME, theme.AMBER)}  {numbers}"
+        if report.is_synthetic:
+            yield from self._wrap(wording.SYNTHETIC_NOTICE, "", "")
         if report.has_private_content:
             yield self._paint(wording.PRIVATE, theme.RED)
         if not report.rules:

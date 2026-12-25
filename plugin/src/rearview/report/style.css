@@ -17,7 +17,8 @@ header { display: flex; flex-wrap: wrap; justify-content: space-between; align-i
 .headline { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; margin: 24px 0 48px; border: solid var(--line); border-width: 1px 0; }
 .headline div { display: flex; flex-direction: column-reverse; padding: 16px 0; }
 .headline .number { margin: 0; font-size: 32px; line-height: 40px; }
-.warning { margin-top: 24px; padding: 8px 16px; border: 1px solid var(--bad); }
+.notice, .warning { margin-top: 24px; padding: 8px 16px; border: 1px solid var(--quiet); }
+.warning { border-color: var(--bad); }
 
 .rule { margin-bottom: 24px; padding: 24px; background: var(--surface); border: 1px solid var(--line); }
 .title { display: grid; grid-template-columns: 40px 1fr; }

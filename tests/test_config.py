@@ -78,3 +78,9 @@ def test_replays_stay_out_of_claude_folders(tmp_path: Path) -> None:
         tmp_path / "c" / config.PRODUCT_NAME / "replays"
     )
     assert ".claude" not in config.replays_dir(installed, {}).parts
+
+
+def test_installed_plugin_finds_its_own_data(tmp_path: Path) -> None:
+    env = {config.CLAUDE_CONFIG_ENV: str(tmp_path)}
+    root = tmp_path / "plugins" / "cache" / "my.market" / "rearview" / "0.1.0"
+    assert config.resolve_home(env, root) == tmp_path / "plugins/data/rearview-my-market"

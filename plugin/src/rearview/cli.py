@@ -9,7 +9,16 @@ from pathlib import Path
 
 from rearview import config, theme
 from rearview.clock import parse_since
-from rearview.commands import clustering, deciding, judging, recording, replaying, reporting, rules
+from rearview.commands import (
+    clustering,
+    deciding,
+    demonstrating,
+    judging,
+    recording,
+    replaying,
+    reporting,
+    rules,
+)
 from rearview.commands.console import CommandError, paint
 from rearview.storage.migrations import SchemaError
 
@@ -90,6 +99,21 @@ def _build_parser() -> argparse.ArgumentParser:
 
     _add_decisions(commands)
 
+    _add_reports(commands)
+
+    demo = commands.add_parser("demo", help="run every stage on bundled synthetic data")
+    demo.add_argument("--dry-run", action="store_true", help="stop before the first model call")
+    demo.set_defaults(command=demonstrating.demo)
+
+    status = commands.add_parser("status", help="show what each stage has done")
+    status.set_defaults(command=recording.status)
+
+    doctor = commands.add_parser("doctor", help="check the environment")
+    doctor.set_defaults(command=recording.doctor)
+    return parser
+
+
+def _add_reports(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:
     report = commands.add_parser("report", help="show what the replays proved")
     report.add_argument("--html", action="store_true", help="write one offline HTML file")
     report.add_argument(
@@ -99,12 +123,9 @@ def _build_parser() -> argparse.ArgumentParser:
     )
     report.set_defaults(command=reporting.report)
 
-    status = commands.add_parser("status", help="show what each stage has done")
-    status.set_defaults(command=recording.status)
-
-    doctor = commands.add_parser("doctor", help="check the environment")
-    doctor.set_defaults(command=recording.doctor)
-    return parser
+    stats = commands.add_parser("stats", help="print the measured numbers of judge and replays")
+    stats.add_argument("--markdown", action="store_true", help="as Markdown tables")
+    stats.set_defaults(command=reporting.stats)
 
 
 def _add_decisions(commands: "argparse._SubParsersAction[argparse.ArgumentParser]") -> None:

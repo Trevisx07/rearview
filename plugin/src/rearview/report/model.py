@@ -72,6 +72,7 @@ class Report:
     recurring: int
     rules: Sequence[RuleReport]
     methods: Methods
+    is_synthetic: bool = False
 
     @property
     def tested(self) -> int:

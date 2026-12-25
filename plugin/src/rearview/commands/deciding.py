@@ -95,7 +95,7 @@ def unapply(_arguments: argparse.Namespace) -> int:
 
 
 def target_file(rule: Rule) -> Path:
-    folder = Path(rule.project) if rule.project else config.claude_config_dir(os.environ)
+    folder = Path(rule.project) if rule.project else config.history_dir(data_dir(), os.environ)
     return folder / "CLAUDE.md"
 
 

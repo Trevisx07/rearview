@@ -11,6 +11,11 @@ from rearview.text import plural
 WITH = "with the rule"
 WITHOUT = "without the rule"
 PRIVATE = "Contains private content: excerpts of your own messages. Do not share this report."
+SYNTHETIC = "Synthetic demo"
+SYNTHETIC_NOTICE = (
+    "Synthetic demo data. The project, the sessions and the corrections are made up. "
+    "Only the replays are real runs."
+)
 NO_RULES = f"No rules yet. Run {PRODUCT_NAME} propose."
 LEVEL_MEANING = {
     "A": "the repository at the exact commit",

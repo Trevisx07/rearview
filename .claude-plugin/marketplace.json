@@ -1,0 +1,12 @@
+{
+  "name": "rearview",
+  "description": "Finds the corrections you keep making to your coding agent and tests which rules fix them",
+  "owner": { "name": "Het Patel" },
+  "plugins": [
+    {
+      "name": "rearview",
+      "source": "./plugin",
+      "description": "Finds the corrections you keep making to your coding agent and tests which rules fix them"
+    }
+  ]
+}

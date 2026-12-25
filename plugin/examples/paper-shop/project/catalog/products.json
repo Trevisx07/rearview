@@ -1,0 +1,9 @@
+[
+  {"id": "notebook-a5", "name": "Notebook A5, lined", "colour": "blue"},
+  {"id": "notebook-a4", "name": "Notebook A4, lined", "colour": "blue"},
+  {"id": "pencil-hb", "name": "Pencil HB", "colour": "yellow"},
+  {"id": "pencil-2b", "name": "Pencil 2B", "colour": "green"},
+  {"id": "eraser", "name": "Eraser", "colour": "white"},
+  {"id": "ruler-30", "name": "Ruler 30 cm", "colour": "clear"},
+  {"id": "envelope-c6", "name": "Envelope C6", "colour": "white"}
+]

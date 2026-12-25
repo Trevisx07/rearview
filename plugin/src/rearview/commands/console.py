@@ -28,9 +28,14 @@ def data_dir() -> Path:
 
 @contextmanager
 def existing_database() -> Iterator[sqlite3.Connection]:
-    path = data_dir() / config.DATABASE_NAME
+    home = data_dir()
+    path = home / config.DATABASE_NAME
     if not path.exists():
-        raise CommandError(f"No database yet. Run {config.PRODUCT_NAME} init.")
+        raise CommandError(
+            f"No database yet. Run {config.PRODUCT_NAME} init, then {config.PRODUCT_NAME} backfill."
+        )
+    if config.is_synthetic(home):
+        print_note("Synthetic demo data, not your history.")
     with open_database(path, config.CLI_BUSY_TIMEOUT_MS) as conn:
         repository = CandidateRepository(conn)
         cleaned = refresh_redaction(conn, partial(rebuild_windows, repository))

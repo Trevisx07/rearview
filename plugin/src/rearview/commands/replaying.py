@@ -50,7 +50,7 @@ def replay(arguments: argparse.Namespace) -> int:
     with existing_database() as conn, readable_errors():
         rules = RuleRepository(conn)
         store = ReplayRepository(conn, settings.replay_model, PROMPT_VERSION)
-        transcripts = config.claude_config_dir(os.environ) / "projects"
+        transcripts = config.history_dir(home, os.environ) / "projects"
         plans = _plan_runs(
             _chosen_rules(rules, arguments.rule),
             CaseSelector(conn, store, transcripts, settings.writer_model),

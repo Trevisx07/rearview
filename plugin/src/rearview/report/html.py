@@ -49,12 +49,15 @@ def _page(report: Report) -> Iterator[str]:
     yield '<meta charset="utf-8">'
     yield f'<meta http-equiv="Content-Security-Policy" content="{_POLICY}">'
     yield '<meta name="viewport" content="width=device-width, initial-scale=1">'
-    yield f"<title>{PRODUCT_NAME} report</title>"
+    kind = f"{wording.SYNTHETIC}, " if report.is_synthetic else ""
+    yield f"<title>{kind}{PRODUCT_NAME} report</title>"
     yield f"<style>\n{_style()}</style>"
     yield "</head>"
     yield "<body>"
     yield f'<header><h1 class="wordmark mono">{_MARK}{PRODUCT_NAME}</h1>'
     yield f'<time class="quiet small">{escape(report.created_on)}</time></header>'
+    if report.is_synthetic:
+        yield f'<p class="notice" role="note">{escape(wording.SYNTHETIC_NOTICE)}</p>'
     if report.has_private_content:
         yield f'<p class="warning" role="note">{escape(wording.PRIVATE)}</p>'
     yield '<dl class="headline">'

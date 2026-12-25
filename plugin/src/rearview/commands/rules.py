@@ -21,7 +21,7 @@ def propose(_arguments: argparse.Namespace) -> int:
     settings = load_settings(home)
     with existing_database() as conn, readable_errors():
         repository = RuleRepository(conn)
-        user_dir = config.claude_config_dir(os.environ)
+        user_dir = config.history_dir(home, os.environ)
         result = Proposer(
             repository,
             partial(session_moments, conn),

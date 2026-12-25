@@ -48,7 +48,7 @@ def cluster(arguments: argparse.Namespace) -> int:
     settings = load_settings(home)
     with existing_database() as conn, readable_errors():
         repository = _repository(conn)
-        embedder = FastEmbedEmbedder(home / config.MODELS_DIR_NAME)
+        embedder = FastEmbedEmbedder(config.models_dir(home))
         if arguments.sweep:
             rules = [correction.rule for correction in repository.corrections()]
             vectors = load_vectors(repository, embedder, rules)
