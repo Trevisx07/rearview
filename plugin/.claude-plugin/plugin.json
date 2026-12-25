@@ -3,5 +3,6 @@
   "version": "0.1.0",
   "description": "Finds the corrections you keep making to your coding agent and proves which rules fix them",
   "author": { "name": "Het Patel" },
+  "license": "MIT",
   "keywords": ["corrections", "rules", "evaluation"]
 }
