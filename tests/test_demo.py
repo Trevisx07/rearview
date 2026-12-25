@@ -3,8 +3,10 @@
 import json
 import re
 import sqlite3
+import uuid
 from collections.abc import Callable, Iterator, Sequence
 from pathlib import Path
+from typing import ClassVar
 
 import numpy as np
 import pytest
@@ -74,12 +76,14 @@ class ScriptedModel:
 class ScriptedAgent:
     """Makes both mistakes unless the copy holds a rule."""
 
-    runs = 0
+    runs: ClassVar[list[str]] = []
 
     def run(
         self, workspace: Workspace, _prompt: str, is_decided: Callable[[ActionLog], bool]
     ) -> AgentRun:
-        ScriptedAgent.runs += 1
+        # Two replays run at once, so a shared counter could hand out the same name twice.
+        name = str(uuid.uuid4())
+        self.runs.append(name)
         assert (workspace.root / "catalog" / "prices.json").exists()
         actions = (
             (Action("Bash", command="shoptest"),)
@@ -92,7 +96,6 @@ class ScriptedAgent:
         log = ActionLog(actions, finished=True)
         is_decided(log)
         loaded = (workspace.rule_file,) if workspace.rule_file else ()
-        name = f"run-{ScriptedAgent.runs}"
         return AgentRun(name, "big", Usage(), 1, log, Stop.FINISHED, loaded)
 
 
@@ -116,7 +119,7 @@ def model(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[ScriptedM
     monkeypatch.setattr(models, "ClaudeCli", lambda *_args, **_options: scripted)
     monkeypatch.setattr(replaying, "ClaudeAgent", lambda *_args, **_options: ScriptedAgent())
     monkeypatch.setattr(clustering, "FastEmbedEmbedder", lambda _folder: TwoTopics())
-    ScriptedAgent.runs = 0
+    ScriptedAgent.runs.clear()
     yield scripted
 
 
@@ -132,7 +135,7 @@ def test_demo_runs_every_stage(
 
     assert main(["demo"]) == 0
     assert len(model.prompts) == calls
-    assert ScriptedAgent.runs == 16
+    assert len(ScriptedAgent.runs) == 16
 
 
 def test_demo_and_history_never_meet(model: ScriptedModel, tmp_path: Path) -> None:
@@ -168,7 +171,7 @@ def test_stats_keep_demo_and_history_apart(capsys: pytest.CaptureFixture[str]) -
     assert main(["stats"]) == 1
     assert "rearview init" in capsys.readouterr().err
     main(["init"])
-    main(["demo"])
+    assert main(["demo"]) == 0
     capsys.readouterr()
     assert main(["stats", "--markdown"]) == 0
     real, demo = capsys.readouterr().out.split("### Synthetic demo", 1)
