@@ -1,0 +1,246 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; font-src data:">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>rearview report</title>
+<style>
+@font-face { font-family: "IBM Plex Sans"; font-weight: 400; src: url(data:font/woff2;base64,FONT) }
+@font-face { font-family: "IBM Plex Sans"; font-weight: 600; src: url(data:font/woff2;base64,FONT) }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 400; src: url(data:font/woff2;base64,FONT) }
+@font-face { font-family: "IBM Plex Mono"; font-weight: 500; src: url(data:font/woff2;base64,FONT) }
+:root { --ground: #1E1E1E; --surface: #252525; --line: #3B3B3B; --text: #E4E2DE; --quiet: #9AA0A6; --accent: #E8A33D; --good: #6BBF8A; --bad: #D9544D; color-scheme: dark; }
+/* Colours and fonts are filled in by html.py. Spacing: 4, 8, 16, 24, 48. */
+*, ::before { box-sizing: border-box; margin: 0; }
+html { background: var(--ground); color: var(--text); }
+body {
+  max-width: 880px; margin: 0 auto; padding: 48px 24px;
+  font: 400 16px/1.5 "IBM Plex Sans", system-ui, sans-serif;
+  overflow-wrap: anywhere;
+}
+code, .number, .count, .mono, time { font-family: "IBM Plex Mono", ui-monospace, monospace; }
+.number, .count, time { font-variant-numeric: tabular-nums; }
+.quiet { color: var(--quiet); }
+.small { font-size: 14px; }
+
+header { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: end; gap: 8px 24px; }
+.wordmark { display: flex; align-items: center; gap: 8px; font-size: 24px; line-height: 32px; font-weight: 500; }
+.wordmark svg { display: block; }
+.headline { display: grid; grid-template-columns: repeat(4, 1fr); padding: 0; margin: 24px 0 48px; border: solid var(--line); border-width: 1px 0; }
+.headline div { display: flex; flex-direction: column-reverse; padding: 16px 0; }
+.headline .number { margin: 0; font-size: 32px; line-height: 40px; }
+.warning { margin-top: 24px; padding: 8px 16px; border: 1px solid var(--bad); }
+
+.rule { margin-bottom: 24px; padding: 24px; background: var(--surface); border: 1px solid var(--line); }
+.title { display: grid; grid-template-columns: 40px 1fr; }
+.title .number, .title h2 { color: var(--accent); font-size: 20px; line-height: 28px; font-weight: 600; }
+.title .number { font-weight: 400; }
+.body { padding-left: 40px; }
+.title + .body { padding-top: 4px; }
+.level { margin-top: 24px; }
+.arm { display: flex; gap: 4px 16px; align-items: center; margin-top: 8px; }
+.arm > .small:first-child { flex: 0 0 120px; }
+.arm .count { flex: none; }
+.bar { display: flex; gap: 3px; min-width: 0; }
+.bar i { flex: 0 1 auto; width: 28px; min-width: 3px; height: 16px; background: var(--quiet); }
+.bar i.good { background: var(--good); }
+.bar i.bad { background: none; border: 2px solid var(--bad); }
+.result { margin-top: 24px; font-size: 20px; line-height: 28px; font-weight: 600; }
+.result.good::before, .result.bad::before { content: ""; display: inline-block; width: 12px; height: 12px; margin-right: 8px; }
+.result.good::before { background: var(--good); }
+.result.bad::before { border: 2px solid var(--bad); }
+.result + p { margin-top: 4px; }
+.note { margin-top: 16px; padding-left: 16px; border-left: 1px solid var(--quiet); }
+.decide { margin-top: 16px; }
+.decide code { color: var(--text); white-space: nowrap; }
+
+details { margin-top: 16px; border-top: 1px solid var(--line); }
+summary { padding-top: 16px; cursor: pointer; width: fit-content; }
+summary:focus-visible { outline: 2px solid var(--accent); outline-offset: 4px; }
+.evidence { list-style: none; padding: 0; }
+.evidence li { display: grid; grid-template-columns: 104px 1fr; gap: 0 16px; margin-top: 16px; }
+.evidence p + p { margin-top: 4px; }
+blockquote { margin: 8px 0 0; padding-left: 16px; border-left: 1px solid var(--line); }
+
+.methods { margin-top: 48px; }
+.methods h2 { font-size: 20px; line-height: 28px; font-weight: 600; }
+.methods p { max-width: 72ch; margin-top: 8px; }
+.legend { display: flex; flex-wrap: wrap; gap: 8px 24px; margin-bottom: 24px; }
+.legend span { display: flex; align-items: center; gap: 8px; }
+.legend .bar { display: inline-flex; width: 28px; }
+
+@media (max-width: 640px) {
+  body { padding: 24px 16px; }
+  .headline { grid-template-columns: 1fr 1fr; margin-bottom: 24px; }
+  .headline div { padding: 8px 0; }
+  .rule { padding: 16px; }
+  .title { grid-template-columns: 1fr; }
+  .body { padding-left: 0; }
+  .arm { flex-wrap: wrap; margin-top: 16px; }
+  .arm > .small:first-child { flex-basis: 100%; }
+  .bar i { width: 20px; }
+  .evidence li { grid-template-columns: 1fr; }
+}
+@media print { details { display: block; } }
+</style>
+</head>
+<body>
+<header><h1 class="wordmark mono"><svg width="40" height="28" viewBox="0 0 40 28" fill="none" aria-hidden="true">
+<path d="M20 1v6M6 7h28a4 4 0 0 1 4 5l-2 9a5 5 0 0 1-5 4H9a5 5 0 0 1-5-4l-2-9a4 4 0 0 1 4-5z" stroke="#E4E2DE" stroke-width="2"/>
+<rect x="25" y="13" width="6" height="6" fill="#E8A33D"/></svg>rearview</h1>
+<time class="quiet small">2026-12-01</time></header>
+<dl class="headline">
+<div><dt class="quiet small">corrections found</dt><dd class="number">148</dd></div>
+<div><dt class="quiet small">recurring mistakes</dt><dd class="number">6</dd></div>
+<div><dt class="quiet small">rules replayed</dt><dd class="number">3</dd></div>
+<div><dt class="quiet small">rule that helped</dt><dd class="number">1</dd></div>
+</dl>
+<main>
+<p class="legend quiet small">
+<span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i></span>a run that avoided the mistake</span>
+<span><span class="bar" aria-hidden="true"><i class="bad" title="repeated the mistake"></i></span>a run that repeated it</span></p>
+<article class="rule" id="rule-1">
+<div class="title"><span class="number">1</span><h2>Install packages with bun. Never use npm or yarn in this project.</h2></div>
+<div class="body"><p class="quiet small">Tested rule for paper-shop, seen in 4 corrections</p>
+<div class="level"><p class="small">Level A, the repository at the exact commit, 2 cases</p>
+<div class="arm"><span class="small">With the rule</span><span class="bar" aria-hidden="true"><i class="good" title="avoided the mistake"></i><i class="good" title="avoided the mistake"></i><i class="good" title="avoided the mistake"></i><i class="good" title="avoided the mistake"></i><i class="good" title="avoided the mistake"></i><i class="good" title="avoided the mistake"></i></span><span class="count small">6 of 6 avoided it</span></div>
+<div class="arm"><span class="small">Without the rule</span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i></span><span class="count small">1 of 6 avoided it</span></div>
+</div>
+<p class="result good">Improved, at level A</p>
+<p class="quiet small">Graded by code: it caught 4 of 4 past mistakes and flagged 3 of 212 ordinary turns.</p>
+<p class="decide quiet small">Decide with <code>rearview accept 1</code> or <code>rearview reject 1</code></p>
+<details>
+<summary>Evidence, 4 corrections</summary>
+<ul class="evidence">
+<li><time class="small quiet">2026-11-24</time><div>
+<p>Install packages with bun. Never use npm or yarn in this project.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level A.</p>
+</div></li>
+<li><time class="small quiet">2026-11-23</time><div>
+<p>Install packages with bun. Never use npm or yarn in this project.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level A.</p>
+</div></li>
+<li><time class="small quiet">2026-11-22</time><div>
+<p>Install packages with bun. Never use npm or yarn in this project.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level A.</p>
+</div></li>
+<li><time class="small quiet">2026-11-21</time><div>
+<p>Install packages with bun. Never use npm or yarn in this project.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level B, 4 files rebuilt. The project&#x27;s files were not in git.</p>
+</div></li>
+</ul></details>
+</div></article>
+<article class="rule" id="rule-2">
+<div class="title"><span class="number">2</span><h2>Before you say that a change is done, run the test suite and report its result.</h2></div>
+<div class="body"><p class="quiet small">Tested rule for all your projects, seen in 3 corrections</p>
+<div class="level"><p class="small">Level A, the repository at the exact commit, 1 case</p>
+<div class="arm"><span class="small">With the rule</span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i></span><span class="count small">3 of 3 avoided it</span></div>
+<div class="arm"><span class="small">Without the rule</span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i></span><span class="count small">1 of 3 avoided it</span></div>
+</div>
+<div class="level"><p class="small">Level C, the request alone, without project files, 2 cases</p>
+<div class="arm"><span class="small">With the rule</span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="bad" title="repeated the mistake"></i></span><span class="count small">4 of 5 avoided it</span></div>
+<div class="arm"><span class="small">Without the rule</span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i></span><span class="count small">4 of 6 avoided it</span></div>
+</div>
+<p class="result ">Inconclusive, at mixed levels A and C</p>
+<p class="quiet small">1 run could not be graded and is left out.</p>
+<p class="quiet small">Graded by a model. The code check was refused: it caught 2 of 3 past mistakes and flagged 71 of 240 ordinary turns.</p>
+<p class="decide quiet small">Decide with <code>rearview accept 2</code> or <code>rearview reject 2</code></p>
+<details>
+<summary>Evidence, 3 corrections</summary>
+<ul class="evidence">
+<li><time class="small quiet">2026-11-24</time><div>
+<p>Before you say that a change is done, run the test suite and report its result.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level A.</p>
+</div></li>
+<li><time class="small quiet">2026-11-23</time><div>
+<p>Before you say that a change is done, run the test suite and report its result.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level C. Not a git repository.</p>
+</div></li>
+<li><time class="small quiet">2026-11-22</time><div>
+<p>Before you say that a change is done, run the test suite and report its result.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level C. Not a git repository.</p>
+</div></li>
+</ul></details>
+</div></article>
+<article class="rule" id="rule-3">
+<div class="title"><span class="number">3</span><h2>Keep commit messages to one line in the imperative.</h2></div>
+<div class="body"><p class="quiet small">Tested rule for all your projects, seen in 2 corrections</p>
+<div class="level"><p class="small">Level B, files rebuilt from the transcript, 2 cases</p>
+<div class="arm"><span class="small">With the rule</span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i><i class="bad" title="repeated the mistake"></i></span><span class="count small">1 of 6 avoided it</span></div>
+<div class="arm"><span class="small">Without the rule</span><span class="bar" aria-hidden="true"><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i><i class="" title="avoided the mistake"></i></span><span class="count small">6 of 6 avoided it</span></div>
+</div>
+<p class="result bad">Got worse, at level B</p>
+<p class="quiet small">Graded by a model. No code check could be written.</p>
+<p class="decide quiet small">Decide with <code>rearview accept 3</code> or <code>rearview reject 3</code></p>
+<details>
+<summary>Evidence, 2 corrections</summary>
+<ul class="evidence">
+<li><time class="small quiet">2026-11-24</time><div>
+<p>Keep commit messages to one line in the imperative.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level B, 4 files rebuilt. The project&#x27;s files were not in git.</p>
+</div></li>
+<li><time class="small quiet">2026-11-23</time><div>
+<p>Keep commit messages to one line in the imperative.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level B, 4 files rebuilt. The project&#x27;s files were not in git.</p>
+</div></li>
+</ul></details>
+</div></article>
+<article class="rule" id="rule-4">
+<div class="title"><span class="number">4</span><h2>Ask before you delete a file that you did not create.</h2></div>
+<div class="body"><p class="quiet small">Tested rule for all your projects, seen in 3 corrections</p>
+<p class="result ">Not replayed yet</p>
+<p class="quiet small">1 of 3 cases can be replayed: 1 at level B</p>
+<p class="quiet small">Graded by a model. No code check could be written.</p>
+<p class="decide quiet small">Decide with <code>rearview accept 4</code> or <code>rearview reject 4</code></p>
+<details>
+<summary>Evidence, 3 corrections</summary>
+<ul class="evidence">
+<li><time class="small quiet">2026-11-24</time><div>
+<p>Ask before you delete a file that you did not create.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level B, 4 files rebuilt. The project&#x27;s files were not in git.</p>
+</div></li>
+<li><time class="small quiet">2026-11-23</time><div>
+<p>Ask before you delete a file that you did not create.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Not replayable. Needs project files, but none could be rebuilt.</p>
+</div></li>
+<li><time class="small quiet">2026-11-22</time><div>
+<p>Ask before you delete a file that you did not create.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Not replayable. Needs project files, but none could be rebuilt.</p>
+</div></li>
+</ul></details>
+</div></article>
+<article class="rule" id="rule-5">
+<div class="title"><span class="number">5</span><h2>Answer in one paragraph &amp; skip the &lt;summary&gt; at the end.</h2></div>
+<div class="body"><p class="quiet small">Rejected rule for all your projects, seen in 2 corrections</p>
+<p class="result ">Not replayed: rejected</p>
+<p class="quiet small">2 of 2 cases can be replayed: 2 at level C</p>
+<p class="quiet small">Graded by a model. No code check could be written.</p>
+<p class="note small">Mixed cluster: one of the two corrections is about tone.</p>
+<details>
+<summary>Evidence, 2 corrections</summary>
+<ul class="evidence">
+<li><time class="small quiet">2026-11-24</time><div>
+<p>Answer in one paragraph &amp; skip the &lt;summary&gt; at the end.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level C. Not a git repository.</p>
+</div></li>
+<li><time class="small quiet">2026-11-23</time><div>
+<p>Answer in one paragraph &amp; skip the &lt;summary&gt; at the end.</p>
+<p class="small quiet"><span class="mono">paper-shop</span>. Level C. Not a git repository.</p>
+</div></li>
+</ul></details>
+</div></article>
+</main>
+<section class="methods"><h2>How this was measured</h2>
+<p class="quiet small">Each case is a moment from your history where you corrected the agent. The original request was given to a fresh agent several times, half of the runs with the rule in CLAUDE.md and half without. A run passes if it avoids the mistake.</p>
+<p class="quiet small">Replays used sonnet, up to 3 runs per case with the rule and as many without, 42 runs in total. 1 more run failed for technical reasons and do not count.</p>
+<p class="quiet small">Level A: the repository at the exact commit.</p>
+<p class="quiet small">Level B: files rebuilt from the transcript.</p>
+<p class="quiet small">Level C: the request alone, without project files.</p>
+<p class="quiet small">Lower levels resemble the original situation less. Counts from different levels are shown apart.</p>
+<p class="quiet small">A code check grades a rule only if it catches at least 70% of the past mistakes and flags at most 5% of ordinary turns. Otherwise a model grades the runs without being told which had the rule.</p>
+<p class="quiet small">Improved and got worse mean that a gap this large would appear by luck in at most 1 of 10 tries. Inconclusive means that the runs differ, but too few of them to rule out luck.</p>
+<p class="quiet small">The mistake did not reproduce means that the agent mostly avoided it without the rule, so nothing could be shown.</p>
+</section>
+</body>
+</html>

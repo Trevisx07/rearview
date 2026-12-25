@@ -88,7 +88,7 @@ def test_from_cluster_to_outcome(
     assert "18 agent runs" in capsys.readouterr().out
     assert ScriptedAgent.runs == 0
     assert main(["rules"]) == 0
-    assert "not replayed yet" in capsys.readouterr().out
+    assert "Not replayed yet" in capsys.readouterr().out
 
     assert main(["replay", "--cases", "2"]) == 0
     output = capsys.readouterr().out
@@ -97,7 +97,7 @@ def test_from_cluster_to_outcome(
     assert main(["replay", "--cases", "2"]) == 0
     assert ScriptedAgent.runs == 12
     assert main(["rules"]) == 0
-    assert "tested, line for CLAUDE.md" in capsys.readouterr().out
+    assert "Tested rule for repo" in capsys.readouterr().out
     assert main(["status"]) == 0
     assert "1 rule tested in 12 runs" in capsys.readouterr().out
 

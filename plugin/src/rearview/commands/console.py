@@ -13,6 +13,7 @@ from rearview.detection import rebuild_windows
 from rearview.storage.candidates import CandidateRepository
 from rearview.storage.connection import open_database
 from rearview.storage.redaction import refresh_redaction
+from rearview.text import plural
 
 _BYTES_PER_MB = 1024 * 1024
 
@@ -64,10 +65,6 @@ def print_counts(title: str, counts: Iterable[tuple[str, int]]) -> None:
     print(f"\n{paint(title, theme.AMBER)}")
     for name, count in counts:
         print(f"{count:>9,}  {name}")
-
-
-def plural(count: int, noun: str) -> str:
-    return f"{count:,} {noun}" if count == 1 else f"{count:,} {noun}s"
 
 
 def human_size(size: int) -> str:

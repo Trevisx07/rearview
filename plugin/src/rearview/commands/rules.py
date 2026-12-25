@@ -2,26 +2,18 @@
 
 import argparse
 import os
-from collections.abc import Sequence
 from functools import partial
 
-from rearview import config
-from rearview.commands.console import data_dir, existing_database, plural
+from rearview import config, theme
+from rearview.commands.console import data_dir, existing_database, paint, print_note
 from rearview.commands.models import make_client, readable_errors
-from rearview.commands.rule_text import (
-    describe_check,
-    print_cases,
-    print_summary,
-    print_title,
-    reason_to_skip,
-)
-from rearview.grading import MIN_CASES, summarize
+from rearview.commands.reporting import read_report
 from rearview.proposals import Gate, Proposer, read_instructions
-from rearview.replay import PROMPT_VERSION
+from rearview.report import wording
 from rearview.settings import load_settings
 from rearview.storage.moments import session_moments
-from rearview.storage.replays import ReplayRepository
-from rearview.storage.rules import CheckAttempt, Rule, RuleRepository
+from rearview.storage.rules import RuleRepository
+from rearview.text import plural
 
 
 def propose(_arguments: argparse.Namespace) -> int:
@@ -46,34 +38,15 @@ def propose(_arguments: argparse.Namespace) -> int:
 
 
 def list_rules(_arguments: argparse.Namespace) -> int:
-    settings = load_settings(data_dir())
     with existing_database() as conn:
-        rules = RuleRepository(conn)
-        store = ReplayRepository(conn, settings.replay_model, PROMPT_VERSION)
-        found = rules.rules()
-        if not found:
-            print(f"No rules yet. Run {config.PRODUCT_NAME} propose.")
-        for rule in found:
-            print_title(rule)
-            print(f"    {_describe(rule, rules.attempts(rule.rule_id))}")
-            if rule.note:
-                print(f"    note: {rule.note}")
-            reason = reason_to_skip(rule)
-            if reason:
-                print(f"    not replayed: {reason}")
-            problems = store.problems(rule.rule_id)
-            if problems:
-                print_cases(problems, store.levels(rule.rule_id))
-                runs = store.graded_runs(rule.rule_id)
-                if runs or problems[""] < MIN_CASES:
-                    print_summary(summarize(runs))
-                else:
-                    print("    not replayed yet")
+        report = read_report(conn, include_evidence=False)
+    if not report.rules:
+        print(wording.NO_RULES)
+    for rule in sorted(report.rules, key=lambda rule: rule.number):
+        print(f"{paint(f'{rule.number:>3}', theme.AMBER)} {rule.text}")
+        lines = [wording.describe_scope(rule), wording.describe_result(rule)]
+        lines += [wording.describe_cases(rule.evidence), wording.describe_grading(rule.check)]
+        lines += [f"Note: {rule.note}"] if rule.note else []
+        for line in lines:
+            print_note(f"    {line}")
     return 0
-
-
-def _describe(rule: Rule, attempts: Sequence[CheckAttempt]) -> str:
-    kind = "skill" if rule.kind == "skill" else "line for CLAUDE.md"
-    place = "for this user" if rule.scope == "user" else f"for {rule.project}"
-    grading = "graded by code" if rule.check else "graded by a model"
-    return f"{rule.state}, {kind} {place}, {grading}. {describe_check(rule, attempts)}"

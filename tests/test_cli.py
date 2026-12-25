@@ -1,3 +1,5 @@
+import os
+import shutil
 import subprocess
 import sys
 from datetime import UTC, datetime
@@ -17,6 +19,7 @@ from rearview.llm import CallOutcome, LlmRequest, Usage
 from repos import make_repo
 from transcripts import PROJECT, TranscriptBuilder
 
+PLUGIN_DIR = Path(__file__).parents[1] / "plugin"
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
 
 
@@ -272,3 +275,25 @@ def test_doctor_warns_when_a_project_cannot_replay_exactly(home: Path, tmp_path:
     assert "untracked inside the repository" in advice(tmp_path / "repo" / "project")
     assert "at level A" in advice(tmp_path / "repo")
     assert "git init" not in advice(tmp_path / "repo")
+
+
+def test_plugin_launcher_uses_the_given_data_directory(tmp_path: Path) -> None:
+    """Skills pass the data directory, since Claude Code does not export it to them."""
+    plugin = tmp_path / "plugin"
+    shutil.copytree(
+        PLUGIN_DIR / "src", plugin / "src", ignore=shutil.ignore_patterns("__pycache__")
+    )
+    shutil.copytree(PLUGIN_DIR / "scripts", plugin / "scripts")
+    env = {"PATH": os.environ["PATH"], CLAUDE_CONFIG_ENV: str(tmp_path / "claude")}
+
+    def launch(*arguments: str) -> str:
+        command = ["python3", str(plugin / "scripts" / "cli.py"), str(tmp_path / "data")]
+        done = subprocess.run(
+            [*command, *arguments], capture_output=True, text=True, env=env, check=False
+        )
+        return done.stdout + done.stderr
+
+    assert "rearview init" in launch("status")
+    launch("init")
+    assert (tmp_path / "data" / "rearview.db").exists()
+    assert "rearview propose" in launch("report")

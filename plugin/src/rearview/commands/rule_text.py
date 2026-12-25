@@ -1,42 +1,15 @@
 """How rules and replay results are shown."""
 
 from collections import Counter
-from collections.abc import Sequence
 
 from rearview import theme
-from rearview.commands.console import paint, plural, print_note
+from rearview.commands.console import paint, print_note
 from rearview.grading import Outcome, Summary
-from rearview.storage.rules import CheckAttempt, Rule, RuleState
+from rearview.report.wording import LEVEL_MEANING
+from rearview.storage.rules import Rule
+from rearview.text import plural
 
 _OUTCOME_COLOURS = {Outcome.IMPROVED: theme.GREEN, Outcome.GOT_WORSE: theme.RED}
-
-
-LEVEL_MEANING = {
-    "A": "the repository at the commit",
-    "B": "files rebuilt from the transcript",
-    "C": "the request alone",
-}
-
-
-def reason_to_skip(rule: Rule) -> str:
-    if rule.state is RuleState.REJECTED:
-        return "rejected"
-    if rule.kind == "skill":
-        return "it is a skill"
-    # Both arms would contain the rule.
-    return f"already present in {rule.present_in}, not followed" if rule.present_in else ""
-
-
-def describe_check(rule: Rule, attempts: Sequence[CheckAttempt]) -> str:
-    """The two numbers of the check in use, or of the best one that failed."""
-    if not attempts:
-        return "No check could be written"
-    shown = attempts[-1] if rule.check else max(attempts, key=lambda item: item.flagged_cases)
-    verdict = "Check" if rule.check else "Check refused"
-    return (
-        f"{verdict}: caught {shown.flagged_cases} of {shown.cases} past mistakes, "
-        f"flags {shown.flagged_others} of {shown.others} ordinary turns"
-    )
 
 
 def print_title(rule: Rule) -> None:

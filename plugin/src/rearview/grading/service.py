@@ -42,6 +42,10 @@ class Summary:
     undecided: int
     levels: tuple[LevelCount, ...]
 
+    @property
+    def is_improvement(self) -> bool:
+        return self.outcome is Outcome.IMPROVED
+
 
 def grade_runs(rule: Rule, store: ReplayRepository, llm: Completer, judge_model: str) -> None:
     graded_by = (

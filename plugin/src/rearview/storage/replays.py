@@ -109,6 +109,32 @@ class ReplayRepository:
                     (rule_id, *values.values()),
                 )
 
+    def stored_cases(self, rule_id: int) -> Mapping[str, StoredCase]:
+        rows = self._conn.execute(
+            """
+            SELECT candidate_id, repo, subfolder, commit_sha, branch, precision, prompt, problem,
+                   level, rebuilt_files, caveats
+            FROM replay_cases WHERE rule_id = ?
+            """,
+            (rule_id,),
+        )
+        return {
+            row["candidate_id"]: StoredCase(
+                candidate_id=row["candidate_id"],
+                repo=row["repo"],
+                subfolder=row["subfolder"],
+                commit=row["commit_sha"],
+                branch=row["branch"],
+                precision=row["precision"],
+                prompt=row["prompt"],
+                problem=row["problem"],
+                level=row["level"],
+                rebuilt_files=row["rebuilt_files"],
+                caveats=row["caveats"].splitlines(),
+            )
+            for row in rows
+        }
+
     def problems(self, rule_id: int) -> Counter[str]:
         """How many cases have each problem. An empty problem means replayable."""
         rows = self._conn.execute(
@@ -228,7 +254,9 @@ class ReplayRepository:
                    avg(output_tokens) FILTER (WHERE problem = ''),
                    avg(cost_usd) FILTER (WHERE problem = '')
             FROM replay_runs JOIN llm_calls USING (session_id)
-            """
+            WHERE replay_runs.model = ? AND replay_runs.prompt_version = ?
+            """,
+            self._version,
         ).fetchone()
         return ReplayUsage(row[0], row[1], round(row[2] or 0), round(row[3] or 0), row[4] or 0.0)
 

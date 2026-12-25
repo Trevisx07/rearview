@@ -1,8 +1,26 @@
 ---
+name: report
 description: Show which corrections keep coming back and whether a rule fixes them
 disable-model-invocation: true
+allowed-tools:
+  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" status)
+  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report)
+  - Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report --html)
 ---
 
-The report is not available in this version. This version only records sessions.
+Run these three commands, one after the other:
 
-Tell the user that in one sentence. Do not run commands, read files or describe results.
+1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" status`
+2. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report`
+3. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/cli.py" "${CLAUDE_PLUGIN_DATA}" report --html`
+
+Then tell the user, in short plain sentences:
+
+- which stage is waiting, if status shows unfinished work, and the command that continues it
+- for each rule without a decision: accept if it improved, reject if it got worse or its note says
+  the cluster is mixed, otherwise say that the evidence does not settle it. Give the counts and
+  the level with every result, exactly as printed
+- where the HTML file is
+
+Do not accept, reject, apply or replay anything yourself. Replays cost usage and accepting is the
+user's decision. If a command fails, show its message and stop.

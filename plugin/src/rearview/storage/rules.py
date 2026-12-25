@@ -71,6 +71,7 @@ class ClusterCase:
     canonical_rule: str
     what_agent_did: str
     what_user_wanted: str
+    occurred_at: str
 
 
 class RuleRepository:
@@ -104,7 +105,7 @@ class RuleRepository:
         rows = self._conn.execute(
             """
             SELECT candidate_id, session_id, project, canonical_rule,
-                   what_agent_did, what_user_wanted
+                   what_agent_did, what_user_wanted, occurred_at
             FROM cluster_members JOIN clusters USING (cluster_id)
             JOIN candidates USING (candidate_id)
             JOIN sessions USING (session_id) JOIN verdicts USING (window_hash)

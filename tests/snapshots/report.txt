@@ -1,0 +1,52 @@
+rearview  148 corrections found, 6 recurring mistakes, 3 rules replayed, 1 rule that helped
+
+  1  Install packages with bun. Never use npm or yarn in this project.
+     Tested rule for paper-shop, seen in 4 corrections
+     Level A, the repository at the exact commit, 2 cases
+     with the rule     ■■■■■■  6 of 6 avoided it
+     without the rule  ■□□□□□  1 of 6 avoided it
+     Improved, at level A
+     Graded by code: it caught 4 of 4 past mistakes and flagged 3 of 212
+     ordinary turns.
+     Decide: rearview accept 1 or rearview reject 1
+
+  2  Before you say that a change is done, run the test suite and report its
+     result.
+     Tested rule for all your projects, seen in 3 corrections
+     Level A, the repository at the exact commit, 1 case
+     with the rule     ■■■  3 of 3 avoided it
+     without the rule  ■□□  1 of 3 avoided it
+     Level C, the request alone, without project files, 2 cases
+     with the rule     ■■■■□  4 of 5 avoided it
+     without the rule  ■■■■□□  4 of 6 avoided it
+     Inconclusive, at mixed levels A and C
+     1 run could not be graded and is left out.
+     Graded by a model. The code check was refused: it caught 2 of 3 past
+     mistakes and flagged 71 of 240 ordinary turns.
+     Decide: rearview accept 2 or rearview reject 2
+
+  3  Keep commit messages to one line in the imperative.
+     Tested rule for all your projects, seen in 2 corrections
+     Level B, files rebuilt from the transcript, 2 cases
+     with the rule     ■□□□□□  1 of 6 avoided it
+     without the rule  ■■■■■■  6 of 6 avoided it
+     Got worse, at level B
+     Graded by a model. No code check could be written.
+     Decide: rearview accept 3 or rearview reject 3
+
+  4  Ask before you delete a file that you did not create.
+     Tested rule for all your projects, seen in 3 corrections
+     Not replayed yet
+     1 of 3 cases can be replayed: 1 at level B
+     Graded by a model. No code check could be written.
+     Decide: rearview accept 4 or rearview reject 4
+
+  5  Answer in one paragraph & skip the <summary> at the end.
+     Rejected rule for all your projects, seen in 2 corrections
+     Not replayed: rejected
+     2 of 2 cases can be replayed: 2 at level C
+     Graded by a model. No code check could be written.
+     Note: Mixed cluster: one of the two corrections is about tone.
+
+■ avoided the mistake, □ repeated it. rearview report --html explains the
+methods and shows the evidence.

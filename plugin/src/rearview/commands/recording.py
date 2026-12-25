@@ -17,7 +17,6 @@ from rearview.commands.console import (
     existing_database,
     human_size,
     paint,
-    plural,
     print_counts,
     print_note,
 )
@@ -29,6 +28,7 @@ from rearview.storage.events import EventRepository
 from rearview.storage.git_snapshots import GitSnapshotRepository
 from rearview.storage.llm_calls import internal_session_ids
 from rearview.storage.stats import StageStats, read_stage_stats, read_stats
+from rearview.text import plural
 
 
 def init(_arguments: argparse.Namespace) -> int:

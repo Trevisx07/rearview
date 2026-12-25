@@ -9,7 +9,7 @@ from pathlib import Path
 
 from rearview import config, theme
 from rearview.clock import parse_since
-from rearview.commands import clustering, deciding, judging, recording, replaying, rules
+from rearview.commands import clustering, deciding, judging, recording, replaying, reporting, rules
 from rearview.commands.console import CommandError, paint
 from rearview.storage.migrations import SchemaError
 
@@ -89,6 +89,15 @@ def _build_parser() -> argparse.ArgumentParser:
     list_rules.set_defaults(command=rules.list_rules)
 
     _add_decisions(commands)
+
+    report = commands.add_parser("report", help="show what the replays proved")
+    report.add_argument("--html", action="store_true", help="write one offline HTML file")
+    report.add_argument(
+        "--include-evidence",
+        action="store_true",
+        help="add excerpts of your messages, which makes the report private",
+    )
+    report.set_defaults(command=reporting.report)
 
     status = commands.add_parser("status", help="show what each stage has done")
     status.set_defaults(command=recording.status)

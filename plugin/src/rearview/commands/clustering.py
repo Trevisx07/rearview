@@ -11,7 +11,6 @@ from rearview.commands.console import (
     data_dir,
     existing_database,
     paint,
-    plural,
     print_note,
 )
 from rearview.commands.models import make_client, readable_errors
@@ -19,6 +18,7 @@ from rearview.judge import PROMPT_VERSION
 from rearview.settings import load_settings
 from rearview.storage.clusters import ClusterRepository
 from rearview.storage.consolidations import ConsolidationRepository
+from rearview.text import plural
 
 if TYPE_CHECKING:
     from rearview.clustering import SweepRow

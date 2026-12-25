@@ -6,6 +6,11 @@ GREEN = "#6BBF8A"  # a pass rate went up
 RED = "#D9544D"  # a repeated mistake
 GREY = "#9AA0A6"  # secondary text
 
+# Neutral tones for the HTML report, which has no terminal foreground to fall back on.
+TEXT = "#E4E2DE"
+SURFACE = "#252525"
+LINE = "#3B3B3B"
+
 
 def paint(text: str, colour: str, *, enabled: bool) -> str:
     """Colour text for a terminal, or return it unchanged."""

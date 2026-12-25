@@ -10,7 +10,6 @@ from rearview.commands.console import (
     data_dir,
     existing_database,
     paint,
-    plural,
     print_counts,
     print_note,
 )
@@ -26,6 +25,7 @@ from rearview.storage.candidates import CandidateRepository
 from rearview.storage.labels import LabelRepository
 from rearview.storage.stats import category_counts, read_stage_stats, signal_counts
 from rearview.storage.verdicts import VerdictRepository
+from rearview.text import plural
 
 
 def detect(_arguments: argparse.Namespace) -> int:

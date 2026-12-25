@@ -26,7 +26,9 @@ def session(command: str = "npm i zod") -> TimelineBuilder:
 
 
 def case_for(builder: TimelineBuilder, project: Path) -> ClusterCase:
-    return ClusterCase(builder.moments[-1].record_id, "s", str(project), "Use bun", "npm", "bun")
+    return ClusterCase(
+        builder.moments[-1].record_id, "s", str(project), "Use bun", "npm", "bun", ""
+    )
 
 
 def replayed(

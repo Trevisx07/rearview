@@ -13,11 +13,10 @@ from rearview.commands.console import (
     CommandError,
     data_dir,
     existing_database,
-    plural,
     print_note,
 )
 from rearview.commands.models import make_client, readable_errors
-from rearview.commands.rule_text import print_cases, print_summary, print_title, reason_to_skip
+from rearview.commands.rule_text import print_cases, print_summary, print_title
 from rearview.grading import MIN_CASES, Outcome, grade_runs, summarize
 from rearview.llm import Completer
 from rearview.replay import (
@@ -31,10 +30,12 @@ from rearview.replay import (
     Trial,
     plan,
 )
+from rearview.report import reason_to_skip
 from rearview.settings import Settings, load_settings
 from rearview.storage.llm_calls import LlmCallRepository
 from rearview.storage.replays import ReplayRepository
 from rearview.storage.rules import Rule, RuleRepository
+from rearview.text import plural
 
 
 @dataclass(frozen=True, slots=True)
