@@ -7,16 +7,10 @@ import pytest
 from factories import make_event
 from rearview.evaluation import LabelSession, draw_sample, evaluate, wilson_interval
 from rearview.evaluation.report import Proportion
-from rearview.storage import (
-    Candidate,
-    CandidateRepository,
-    EvaluatedCase,
-    EventRepository,
-    JudgedCandidate,
-    LabelRepository,
-    Verdict,
-    VerdictRepository,
-)
+from rearview.storage.candidates import Candidate, CandidateRepository
+from rearview.storage.events import EventRepository
+from rearview.storage.labels import EvaluatedCase, JudgedCandidate, LabelRepository
+from rearview.storage.verdicts import Verdict, VerdictRepository
 
 
 @pytest.mark.parametrize(
@@ -166,3 +160,32 @@ def test_breakdown_counts_a_case_under_each_heuristic() -> None:
 def test_skipped_answers_are_left_out(labels: LabelRepository) -> None:
     label(labels, "y", "y", "s", "s")
     assert len(labels.evaluated()) == 2
+
+
+def test_going_back_changes_the_previous_answer(labels: LabelRepository) -> None:
+    shown = "\n".join(label(labels, "y", "b", "n", "q"))
+    assert labels.progress() == (1, 4)
+    assert shown.count("1 of 4") == 2
+    assert "Current answer: yes" in shown
+    assert not labels.evaluated()[0].label
+
+
+def test_an_answer_can_be_changed_by_number(labels: LabelRepository) -> None:
+    label(labels, "y", "y", "y", "y")
+    shown: list[str] = []
+    session = LabelSession(labels, ask=lambda _prompt: "n", show=shown.append)
+    assert session.change(3)
+    assert [case.label for case in labels.evaluated()] == [True, True, False, True]
+    assert "3 of 4" in "\n".join(shown)
+
+
+def test_quitting_a_change_keeps_the_answer(labels: LabelRepository) -> None:
+    label(labels, "y", "q")
+    assert LabelSession(labels, ask=lambda _prompt: "q", show=lambda _text: None).change(1)
+    assert labels.evaluated()[0].label
+
+
+@pytest.mark.parametrize("number", [0, 5])
+def test_changing_an_unknown_number_is_reported(labels: LabelRepository, number: int) -> None:
+    label(labels, "q")
+    assert not LabelSession(labels, ask=input, show=print).change(number)

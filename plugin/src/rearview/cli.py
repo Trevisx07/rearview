@@ -11,7 +11,7 @@ from rearview import config, theme
 from rearview.clock import parse_since
 from rearview.commands import clustering, judging, recording
 from rearview.commands.console import CommandError, paint
-from rearview.storage import SchemaError
+from rearview.storage.migrations import SchemaError
 
 _LABEL_SAMPLE = 50
 
@@ -52,6 +52,7 @@ def _build_parser() -> argparse.ArgumentParser:
 
     label = commands.add_parser("label", help="answer a sample yourself, to check the judge")
     label.add_argument("--count", type=_positive, default=_LABEL_SAMPLE, help="sample size")
+    label.add_argument("--change", type=_positive, help="answer this number of the sample again")
     label.set_defaults(command=judging.label)
 
     evaluation = commands.add_parser("eval", help="measure quality against your labels")

@@ -23,15 +23,11 @@ from rearview.judge import PROMPT_VERSION
 from rearview.judge import judge as judge_candidates
 from rearview.llm import ClaudeCli, LlmClient
 from rearview.settings import load_settings
-from rearview.storage import (
-    CandidateRepository,
-    LabelRepository,
-    LlmCallRepository,
-    VerdictRepository,
-    category_counts,
-    read_stage_stats,
-    signal_counts,
-)
+from rearview.storage.candidates import CandidateRepository
+from rearview.storage.labels import LabelRepository
+from rearview.storage.llm_calls import LlmCallRepository
+from rearview.storage.stats import category_counts, read_stage_stats, signal_counts
+from rearview.storage.verdicts import VerdictRepository
 
 
 def detect(_arguments: argparse.Namespace) -> int:
@@ -95,7 +91,11 @@ def label(arguments: argparse.Namespace) -> int:
         if labels.progress() == (0, 0) and not labels.judged():
             raise CommandError(f"Nothing to label. Run {config.PRODUCT_NAME} judge first.")
         print("Answers are saved as you go. Quit at any time and run label again to continue.")
-        LabelSession(labels, ask=input, show=print).run(arguments.count)
+        session = LabelSession(labels, ask=input, show=print)
+        if arguments.change is None:
+            session.run(arguments.count)
+        elif not session.change(arguments.change):
+            raise CommandError(f"There is no number {arguments.change} in the sample.")
         done, total = labels.progress()
     print(f"\n{done} of {total} answered.")
     if done == total:

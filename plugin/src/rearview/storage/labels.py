@@ -23,9 +23,13 @@ class SampledCandidate:
 
 
 @dataclass(frozen=True, slots=True)
-class UnlabelledCandidate:
+class LabelItem:
+    """number counts from 1 in the order the sample is shown. answer is None until given."""
+
+    number: int
     candidate_id: str
     window: str
+    answer: str | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -64,14 +68,14 @@ class LabelRepository:
                 ],
             )
 
-    def unlabelled(self) -> Sequence[UnlabelledCandidate]:
+    def sample(self) -> Sequence[LabelItem]:
         rows = self._conn.execute(
             """
-            SELECT candidate_id, window FROM labels JOIN candidates USING (candidate_id)
-            WHERE answer IS NULL ORDER BY position
+            SELECT candidate_id, window, answer FROM labels JOIN candidates USING (candidate_id)
+            ORDER BY position
             """
         )
-        return [UnlabelledCandidate(*row) for row in rows]
+        return [LabelItem(number, *row) for number, row in enumerate(rows, start=1)]
 
     def answer(self, candidate_id: str, answer: str) -> None:
         self._conn.execute(
