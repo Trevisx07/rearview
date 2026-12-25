@@ -11,15 +11,21 @@ import pytest
 
 from factories import make_event
 from rearview.clustering import (
+    Consolidator,
     Embedder,
     FastEmbedEmbedder,
     HdbscanClusterer,
     Matrix,
+    loosest_safe_limit,
     match_clusters,
+    sweep_limits,
     update_clusters,
 )
+from rearview.jsontypes import JsonObject, JsonValue
+from rearview.llm import LlmRequest
 from rearview.storage.candidates import Candidate, CandidateRepository
 from rearview.storage.clusters import ClusterRepository
+from rearview.storage.consolidations import ConsolidationRepository
 from rearview.storage.events import EventRepository
 from rearview.storage.verdicts import Verdict, VerdictRepository
 
@@ -78,19 +84,43 @@ def corrections(connection: sqlite3.Connection) -> Corrections:
     return Corrections(connection)
 
 
+class Clusters(ClusterRepository):
+    """The repository together with the store for model answers."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        super().__init__(conn, "haiku", "v")
+        self.answers = ConsolidationRepository(conn, "sonnet", "c1")
+
+
 @pytest.fixture
-def clusters(connection: sqlite3.Connection) -> ClusterRepository:
-    return ClusterRepository(connection, "haiku", "v")
+def clusters(connection: sqlite3.Connection) -> Clusters:
+    return Clusters(connection)
 
 
-def update(clusters: ClusterRepository, embedder: Embedder | None = None) -> tuple[int, int, int]:
-    result = update_clusters(clusters, embedder or FakeEmbedder(), HdbscanClusterer(3))
+class ScriptedModel:
+    """Answers a consolidation with fixed groups and counts the calls."""
+
+    def __init__(self, *groups: dict[str, JsonValue]) -> None:
+        self.answer: JsonObject = {"groups": list(groups)}
+        self.prompts: list[str] = []
+
+    def complete(self, request: LlmRequest) -> JsonObject:
+        self.prompts.append(request.prompt)
+        return self.answer
+
+
+def update(
+    clusters: Clusters,
+    embedder: Embedder | None = None,
+    model: ScriptedModel | None = None,
+) -> tuple[int, int, int]:
+    consolidator = Consolidator(clusters.answers, model)
+    clusterer = HdbscanClusterer(3, 0.7)
+    result = update_clusters(clusters, embedder or FakeEmbedder(), clusterer, consolidator, 3)
     return result.corrections, result.clusters, result.unclustered
 
 
-def test_same_mistake_lands_in_one_cluster(
-    corrections: Corrections, clusters: ClusterRepository
-) -> None:
+def test_same_mistake_lands_in_one_cluster(corrections: Corrections, clusters: Clusters) -> None:
     corrections.add(*BUN, *TESTS, "Something else entirely", "")
     assert update(clusters) == (7, 2, 1)
     found = clusters.active()
@@ -98,7 +128,7 @@ def test_same_mistake_lands_in_one_cluster(
     assert {cluster.medoid_rule in BUN for cluster in found} == {True, False}
 
 
-def test_projects_and_dates_are_kept(corrections: Corrections, clusters: ClusterRepository) -> None:
+def test_projects_and_dates_are_kept(corrections: Corrections, clusters: Clusters) -> None:
     corrections.add(BUN[0], project="/work/a")
     corrections.add(BUN[1], BUN[2], *TESTS, project="/work/b")
     update(clusters)
@@ -107,9 +137,7 @@ def test_projects_and_dates_are_kept(corrections: Corrections, clusters: Cluster
     assert (bun.first_at[:10], bun.last_at[:10]) == ("2026-12-01", "2026-12-03")
 
 
-def test_cluster_keeps_its_id_as_it_grows(
-    corrections: Corrections, clusters: ClusterRepository
-) -> None:
+def test_cluster_keeps_its_id_as_it_grows(corrections: Corrections, clusters: Clusters) -> None:
     corrections.add(*BUN, *TESTS)
     update(clusters)
     before = {"bun" in cluster.medoid_rule: cluster.cluster_id for cluster in clusters.active()}
@@ -123,7 +151,7 @@ def test_cluster_keeps_its_id_as_it_grows(
 
 
 def test_rerun_changes_nothing_and_embeds_nothing(
-    connection: sqlite3.Connection, corrections: Corrections, clusters: ClusterRepository
+    connection: sqlite3.Connection, corrections: Corrections, clusters: Clusters
 ) -> None:
     corrections.add(*BUN, *TESTS, BUN[0])
     embedder = FakeEmbedder()
@@ -138,14 +166,14 @@ def test_rerun_changes_nothing_and_embeds_nothing(
 
 @pytest.mark.parametrize("rules", [(), ("Use bun, not npm",), BUN[:2]])
 def test_too_few_corrections_is_not_an_error(
-    corrections: Corrections, clusters: ClusterRepository, rules: tuple[str, ...]
+    corrections: Corrections, clusters: Clusters, rules: tuple[str, ...]
 ) -> None:
     corrections.add(*rules)
     assert update(clusters) == (len(rules), 0, len(rules))
 
 
 def test_cluster_that_vanishes_comes_back_with_its_id(
-    connection: sqlite3.Connection, corrections: Corrections, clusters: ClusterRepository
+    connection: sqlite3.Connection, corrections: Corrections, clusters: Clusters
 ) -> None:
     corrections.add(*BUN, *TESTS)
     update(clusters)
@@ -190,8 +218,19 @@ def scattered(count: int) -> list[list[float]]:
     ],
 )
 def test_hdbscan_finds_the_topics(rows: list[list[float]], expected: list[int]) -> None:
-    labels = HdbscanClusterer(3).cluster(np.array(rows, dtype=np.float32))
+    labels = HdbscanClusterer(3, 0.7).cluster(np.array(rows, dtype=np.float32))
     assert sorted(Counter(label for label in labels if label >= 0).values()) == expected
+
+
+def test_sweep_reports_each_limit_and_picks_the_loosest_safe_one() -> None:
+    vectors = np.array(around(0, 5) + around(1, 4) + scattered(8), dtype=np.float32)
+    rows = sweep_limits(vectors, [0.1, 0.5, 1.45], 3)
+    assert [row.sizes for row in rows] == [(), (5, 4), (5, 4)]
+    assert [row.noise for row in rows] == [17, 8, 8]
+    assert rows[0].chance_members == 0
+    assert rows[2].chance_members == pytest.approx(16)
+    assert loosest_safe_limit(rows) == 0.1
+    assert loosest_safe_limit([]) is None
 
 
 def test_model_files_stay_in_the_cache_folder(
@@ -230,3 +269,72 @@ def test_matching_by_overlap(
 
     found = match_clusters([names(group) for group in new], {k: names(v) for k, v in old.items()})
     assert found == expected
+
+
+ODD = ("Prefer the fast package manager", "Yarn is not used here", "Keep replies short")
+
+
+def group(cluster: int, rules: list[JsonValue], reason: str = "why") -> dict[str, JsonValue]:
+    return {"cluster": cluster, "rules": rules, "reason": reason}
+
+
+def test_model_adds_loose_rules_to_a_cluster_with_a_reason(
+    connection: sqlite3.Connection, corrections: Corrections, clusters: Clusters
+) -> None:
+    corrections.add(*BUN, *TESTS, *ODD)
+    update(clusters)
+    before = {c.cluster_id for c in clusters.active()}
+    model = ScriptedModel(group(1, [2, 3], "about packages"))
+    update(clusters, model=model)
+    assert {c.cluster_id for c in clusters.active()} == before
+    assert sorted((c.size, c.added_by_model) for c in clusters.active()) == [(3, 0), (5, 2)]
+    rows = connection.execute("SELECT DISTINCT reason FROM cluster_members WHERE reason <> ''")
+    assert [row[0] for row in rows] == ["about packages"]
+    assert all(rule in model.prompts[0] for rule in ODD)
+
+
+def test_model_forms_a_new_group_only_if_it_is_large_enough(
+    corrections: Corrections, clusters: Clusters
+) -> None:
+    corrections.add(*BUN, *TESTS, *ODD)
+    assert update(clusters, model=ScriptedModel(group(0, [1, 2]))) == (9, 2, 3)
+
+
+def test_model_forms_a_new_group(corrections: Corrections, clusters: Clusters) -> None:
+    corrections.add(*BUN, *TESTS, *ODD)
+    assert update(clusters, model=ScriptedModel(group(0, [1, 2, 3]))) == (9, 3, 0)
+
+
+def test_model_cannot_merge_clusters_or_use_a_rule_twice(
+    corrections: Corrections, clusters: Clusters
+) -> None:
+    corrections.add(*BUN, *TESTS, *ODD)
+    model = ScriptedModel(
+        group(1, [1, 1]), group(2, [1, 99, 0]), group(7, [2]), {"cluster": "x"}, group(2, [])
+    )
+    assert update(clusters, model=model) == (9, 2, 2)
+
+
+def test_same_question_is_asked_once_and_the_answer_is_kept_without_the_model(
+    corrections: Corrections, clusters: Clusters
+) -> None:
+    corrections.add(*BUN, *TESTS, *ODD)
+    model = ScriptedModel(group(0, [1, 2, 3]))
+    update(clusters, model=model)
+    first = clusters.active()
+    update(clusters, model=model)
+    update(clusters)
+    assert len(model.prompts) == 1
+    assert clusters.active() == first
+
+
+def test_earlier_answer_still_applies_after_new_corrections(
+    corrections: Corrections, clusters: Clusters
+) -> None:
+    corrections.add(*BUN, *TESTS, *ODD)
+    update(clusters, model=ScriptedModel(group(1, [2])))
+    corrections.add("A brand new thought", ODD[0])
+    found = {c.medoid_rule: c for c in clusters.active()}
+    update(clusters)
+    assert {c.cluster_id for c in clusters.active()} == {c.cluster_id for c in found.values()}
+    assert sum(c.added_by_model for c in clusters.active()) == 2

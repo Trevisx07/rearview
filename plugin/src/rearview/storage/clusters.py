@@ -15,12 +15,20 @@ class Correction:
 
 
 @dataclass(frozen=True, slots=True)
+class ClusterMember:
+    """reason says why the model added this member. It is empty if distance did."""
+
+    correction: Correction
+    reason: str
+
+
+@dataclass(frozen=True, slots=True)
 class ClusterUpdate:
     """cluster_id is None for a cluster that has not been seen before."""
 
     cluster_id: int | None
     medoid_rule: str
-    members: Sequence[Correction]
+    members: Sequence[ClusterMember]
 
 
 @dataclass(frozen=True, slots=True)
@@ -28,6 +36,7 @@ class ClusterSummary:
     cluster_id: int
     medoid_rule: str
     size: int
+    added_by_model: int
     first_at: str
     last_at: str
     projects: tuple[tuple[str, int], ...]
@@ -66,7 +75,9 @@ class ClusterRepository:
     def members(self) -> Mapping[int, frozenset[str]]:
         """Members of every cluster ever found, active or not."""
         found: dict[int, set[str]] = {}
-        for cluster_id, candidate_id in self._conn.execute("SELECT * FROM cluster_members"):
+        for cluster_id, candidate_id in self._conn.execute(
+            "SELECT cluster_id, candidate_id FROM cluster_members"
+        ):
             found.setdefault(cluster_id, set()).add(candidate_id)
         return {cluster_id: frozenset(members) for cluster_id, members in found.items()}
 
@@ -91,10 +102,11 @@ class ClusterRepository:
             self._conn.execute(f"DELETE FROM {table} WHERE cluster_id = ?", (cluster_id,))
         projects: dict[str, int] = {}
         for member in update.members:
-            projects[member.project] = projects.get(member.project, 0) + 1
+            project = member.correction.project
+            projects[project] = projects.get(project, 0) + 1
         self._conn.executemany(
-            "INSERT INTO cluster_members VALUES (?, ?)",
-            [(cluster_id, member.candidate_id) for member in update.members],
+            "INSERT INTO cluster_members VALUES (?, ?, ?)",
+            [(cluster_id, m.correction.candidate_id, m.reason) for m in update.members],
         )
         self._conn.executemany(
             "INSERT INTO cluster_projects VALUES (?, ?, ?)",
@@ -105,7 +117,8 @@ class ClusterRepository:
         """Active clusters, largest first."""
         rows = self._conn.execute(
             """
-            SELECT cluster_id, medoid_rule, count(*), min(occurred_at), max(occurred_at)
+            SELECT cluster_id, medoid_rule, count(*), sum(reason <> ''),
+                min(occurred_at), max(occurred_at)
             FROM clusters JOIN cluster_members USING (cluster_id)
             JOIN candidates USING (candidate_id)
             WHERE is_active = 1
@@ -117,8 +130,9 @@ class ClusterRepository:
                 cluster_id=row[0],
                 medoid_rule=row[1],
                 size=row[2],
-                first_at=row[3],
-                last_at=row[4],
+                added_by_model=row[3],
+                first_at=row[4],
+                last_at=row[5],
                 projects=self._projects(row[0]),
             )
             for row in rows

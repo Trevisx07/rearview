@@ -11,10 +11,6 @@ from rearview.clustering.embedder import Matrix
 
 Labels: TypeAlias = NDArray[np.int64]
 
-# About 0.75 cosine similarity. Rewordings of one rule are usually closer than this and
-# unrelated rules rarely are.
-_MAX_DISTANCE = 0.7
-
 # Counts the point itself, so one close neighbour is enough. Small groups need that.
 _MIN_SAMPLES = 2
 
@@ -26,8 +22,11 @@ class Clusterer(Protocol):
 
 
 class HdbscanClusterer:
-    def __init__(self, min_cluster_size: int) -> None:
+    """max_distance is how far a member may be from the medoid. Settings explain the default."""
+
+    def __init__(self, min_cluster_size: int, max_distance: float) -> None:
         self._min_cluster_size = max(min_cluster_size, 2)
+        self._max_distance = max_distance
 
     def cluster(self, vectors: Matrix) -> Sequence[int]:
         if len(vectors) < self._min_cluster_size:
@@ -38,7 +37,7 @@ class HdbscanClusterer:
             # HDBSCAN only reports splits, so one lone topic looks like noise. Allowing a single
             # cluster from the start would instead merge everything when there are several.
             labels = self._fit(
-                vectors, allow_single_cluster=True, cluster_selection_epsilon=_MAX_DISTANCE
+                vectors, allow_single_cluster=True, cluster_selection_epsilon=self._max_distance
             )
         return self._drop_loose(vectors, labels)
 
@@ -56,7 +55,7 @@ class HdbscanClusterer:
             rows = np.flatnonzero(labels == label)
             distances = np.linalg.norm(vectors[rows, None] - vectors[None, rows], axis=2)
             medoid = distances.sum(axis=1).argmin()
-            close = rows[distances[medoid] <= _MAX_DISTANCE]
+            close = rows[distances[medoid] <= self._max_distance]
             if len(close) >= self._min_cluster_size:
                 for row in close:
                     kept[row] = label

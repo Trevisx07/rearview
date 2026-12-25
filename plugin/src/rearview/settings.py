@@ -11,12 +11,16 @@ from rearview.config import SETTINGS_NAME, ConfigError
 class Settings:
     judge_model: str = "haiku"
     judge_batch_size: int = 24
+    # Used rarely and for harder questions: merging rules, writing them and their checks.
+    writer_model: str = "sonnet"
     max_calls_per_run: int = 20
     call_timeout_s: int = 300
     # Off by default, so that a key left in the environment is never billed.
     use_api_key: bool = False
     # Two could be a coincidence. Three is a habit.
     min_cluster_size: int = 3
+    # Euclidean distance between unit vectors, chosen with cluster --sweep.
+    cluster_distance: float = 0.65
 
 
 def load_settings(home: Path) -> Settings:

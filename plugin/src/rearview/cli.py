@@ -61,6 +61,12 @@ def _build_parser() -> argparse.ArgumentParser:
     judged.set_defaults(command=judging.evaluate_judge)
 
     cluster = commands.add_parser("cluster", help="group corrections that imply the same rule")
+    cluster.add_argument(
+        "--consolidate", action="store_true", help="also ask a model once which rules match"
+    )
+    cluster.add_argument(
+        "--sweep", action="store_true", help="show what each distance limit would do, then stop"
+    )
     cluster.set_defaults(command=clustering.cluster)
 
     clusters = commands.add_parser("clusters", help="list the groups")

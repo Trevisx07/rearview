@@ -9,7 +9,7 @@ import pytest
 from rearview import clustering, theme
 from rearview.cli import main
 from rearview.clock import parse_since
-from rearview.commands import judging
+from rearview.commands import models
 from rearview.config import CLAUDE_CONFIG_ENV, DATABASE_NAME, ERROR_LOG_NAME, HOME_ENV
 from rearview.doctor import Tools, run_checks
 from rearview.jsontypes import JsonValue
@@ -156,7 +156,7 @@ def corrected(home: Path, monkeypatch: pytest.MonkeyPatch) -> ScriptedJudge:
         session.prompt(f"no, use pnpm {number}", f"c{number}-p2").says("Switched")
         session.write(home.parent / "claude" / "projects")
     scripted = ScriptedJudge()
-    monkeypatch.setattr(judging, "ClaudeCli", lambda *_args, **_options: scripted)
+    monkeypatch.setattr(models, "ClaudeCli", lambda *_args, **_options: scripted)
     assert main(["init"]) == main(["backfill"]) == main(["detect"]) == 0
     return scripted
 
@@ -206,6 +206,8 @@ def test_cluster_and_list(
     monkeypatch.setattr(clustering, "FastEmbedEmbedder", lambda _folder: SameEverywhere())
     assert main(["cluster"]) == 0
     assert "1 cluster" in capsys.readouterr().out
+    assert main(["cluster", "--sweep"]) == 0
+    assert "0.65" in capsys.readouterr().out
     assert main(["clusters"]) == 0
     output = capsys.readouterr().out
     assert "Use pnpm, not npm" in output

@@ -7,9 +7,10 @@ from dataclasses import dataclass
 import numpy as np
 
 from rearview.clustering.clusterer import Clusterer
+from rearview.clustering.consolidation import Consolidator, place_rules
 from rearview.clustering.embedder import Embedder, Matrix
 from rearview.clustering.identity import match_clusters
-from rearview.storage.clusters import ClusterRepository, ClusterUpdate, Correction
+from rearview.storage.clusters import ClusterMember, ClusterRepository, ClusterUpdate, Correction
 
 
 @dataclass(frozen=True, slots=True)
@@ -17,41 +18,64 @@ class ClusteringResult:
     corrections: int
     clusters: int
     unclustered: int
+    added_by_model: int
 
 
 def update_clusters(
-    repository: ClusterRepository, embedder: Embedder, clusterer: Clusterer
+    repository: ClusterRepository,
+    embedder: Embedder,
+    clusterer: Clusterer,
+    consolidator: Consolidator,
+    min_cluster_size: int,
 ) -> ClusteringResult:
     corrections = repository.corrections()
-    groups: dict[int, list[int]] = {}
-    vectors = _load_vectors(repository, embedder, [c.rule for c in corrections])
-    for row, label in enumerate(clusterer.cluster(vectors)):
-        if label >= 0:
-            groups.setdefault(label, []).append(row)
+    rules = [correction.rule for correction in corrections]
+    vectors = load_vectors(repository, embedder, rules)
+    labels = clusterer.cluster(vectors)
+    medoids = [_medoid(corrections, vectors, rows) for rows in _rows_by_label(labels).values()]
+    loose = list(dict.fromkeys(r for r, label in zip(rules, labels, strict=True) if label < 0))
+    placed = place_rules(rules, labels, consolidator.groups(medoids, loose), min_cluster_size)
+    final = [placed[row].label if row in placed else label for row, label in enumerate(labels)]
 
-    members = [[corrections[row] for row in rows] for rows in groups.values()]
+    groups = list(_rows_by_label(final).values())
     ids = match_clusters(
-        [frozenset(member.candidate_id for member in group) for group in members],
+        [frozenset(corrections[row].candidate_id for row in rows) for rows in groups],
         repository.members(),
     )
     repository.replace_active(
         [
-            ClusterUpdate(cluster_id, _medoid(group, vectors[rows]), group)
-            for cluster_id, group, rows in zip(ids, members, groups.values(), strict=True)
+            ClusterUpdate(
+                cluster_id=cluster_id,
+                medoid_rule=_medoid(corrections, vectors, rows),
+                members=[
+                    ClusterMember(corrections[row], placed[row].reason if row in placed else "")
+                    for row in rows
+                ],
+            )
+            for cluster_id, rows in zip(ids, groups, strict=True)
         ]
     )
-    clustered = sum(len(rows) for rows in groups.values())
-    return ClusteringResult(len(corrections), len(groups), len(corrections) - clustered)
+    clustered = sum(len(rows) for rows in groups)
+    return ClusteringResult(
+        len(corrections), len(groups), len(corrections) - clustered, added_by_model=len(placed)
+    )
 
 
-def _medoid(group: Sequence[Correction], vectors: Matrix) -> str:
+def _rows_by_label(labels: Sequence[int]) -> dict[int, list[int]]:
+    groups: dict[int, list[int]] = {}
+    for row, label in enumerate(labels):
+        if label >= 0:
+            groups.setdefault(label, []).append(row)
+    return dict(sorted(groups.items()))
+
+
+def _medoid(corrections: Sequence[Correction], vectors: Matrix, rows: Sequence[int]) -> str:
     """The rule closest to the centre. Ties go to the first in sorted order."""
-    return group[int(np.argmax((vectors @ vectors.mean(axis=0)).round(6)))].rule
+    members = vectors[rows]
+    return corrections[rows[int(np.argmax((members @ members.mean(axis=0)).round(6)))]].rule
 
 
-def _load_vectors(
-    repository: ClusterRepository, embedder: Embedder, texts: Sequence[str]
-) -> Matrix:
+def load_vectors(repository: ClusterRepository, embedder: Embedder, texts: Sequence[str]) -> Matrix:
     hashes = {text: hashlib.sha256(text.encode("utf-8", "replace")).hexdigest() for text in texts}
     known = dict(repository.vectors(embedder.model))
     missing = [text for text, text_hash in hashes.items() if text_hash not in known]

@@ -1,7 +1,6 @@
 """detect, judge, label and eval."""
 
 import argparse
-import os
 import sqlite3
 
 from rearview import config, theme
@@ -15,17 +14,16 @@ from rearview.commands.console import (
     print_counts,
     print_note,
 )
+from rearview.commands.models import make_client
 from rearview.detection import HEURISTICS
 from rearview.detection import detect as find_candidates
 from rearview.evaluation import LabelSession, Scores, evaluate
 from rearview.evaluation.report import Proportion
 from rearview.judge import PROMPT_VERSION
 from rearview.judge import judge as judge_candidates
-from rearview.llm import ClaudeCli, LlmClient
 from rearview.settings import load_settings
 from rearview.storage.candidates import CandidateRepository
 from rearview.storage.labels import LabelRepository
-from rearview.storage.llm_calls import LlmCallRepository
 from rearview.storage.stats import category_counts, read_stage_stats, signal_counts
 from rearview.storage.verdicts import VerdictRepository
 
@@ -60,13 +58,7 @@ def judge(arguments: argparse.Namespace) -> int:
             )
             return 0
         before = read_stage_stats(conn, settings.judge_model, PROMPT_VERSION)
-        transport = ClaudeCli(
-            home / config.SCRATCH_DIR_NAME,
-            os.environ,
-            use_api_key=settings.use_api_key,
-            timeout_s=settings.call_timeout_s,
-        )
-        client = LlmClient(transport, LlmCallRepository(conn), settings.max_calls_per_run)
+        client = make_client(conn, home, settings)
         result = judge_candidates(verdicts, client, settings.judge_batch_size, arguments.limit)
         after = read_stage_stats(conn, settings.judge_model, PROMPT_VERSION)
         categories = category_counts(conn, settings.judge_model, PROMPT_VERSION)
