@@ -95,15 +95,18 @@ class RuleRepository:
         return [rule for rule in self.rules() if rule.rule_id in outdated]
 
     def cases(self, cluster_id: int) -> Sequence[ClusterCase]:
-        """The corrections of a cluster, newest first. Any judge version may have read them."""
+        """The corrections of a cluster: those that state its typical rule first, then the newest.
+        Any judge version may have read them."""
         rows = self._conn.execute(
             """
             SELECT candidate_id, session_id, project, canonical_rule,
                    what_agent_did, what_user_wanted
-            FROM cluster_members JOIN candidates USING (candidate_id)
+            FROM cluster_members JOIN clusters USING (cluster_id)
+            JOIN candidates USING (candidate_id)
             JOIN sessions USING (session_id) JOIN verdicts USING (window_hash)
             WHERE cluster_id = ? AND canonical_rule <> ''
-            GROUP BY candidate_id ORDER BY occurred_at DESC, candidate_id
+            GROUP BY candidate_id
+            ORDER BY canonical_rule = medoid_rule DESC, occurred_at DESC, candidate_id
             """,
             (cluster_id,),
         )
@@ -193,12 +196,11 @@ class RuleRepository:
         ]
 
     def attempts(self, rule_id: int) -> Sequence[CheckAttempt]:
-        """The attempts of the current round, oldest first."""
+        """All attempts, oldest first, also those from before the gate changed."""
         rows = self._conn.execute(
             """
             SELECT spec, flagged_cases, cases, flagged_others, others, problem
-            FROM checks JOIN rules USING (rule_id)
-            WHERE rule_id = ? AND version = check_version ORDER BY attempt
+            FROM checks WHERE rule_id = ? ORDER BY attempt
             """,
             (rule_id,),
         )

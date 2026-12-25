@@ -30,7 +30,8 @@ class CaseSelector:
     model: str
 
     def select(self, rule: Rule, llm: Completer | None) -> Sequence[ReplayCase]:
-        """Usable cases, best level first, then exactly known commits, then the newest.
+        """Usable cases, most faithful first: best level, exact commit, fewest caveats. Equal
+        cases stay in their order, which puts the most typical first.
 
         Without a model, cases that need its decision are stored as undecided.
         """
@@ -55,7 +56,12 @@ class CaseSelector:
         self.store.save_cases(rule.rule_id, [_to_stored(case) for case in cases])
         usable = [case for case in cases if case.level]
         return sorted(
-            usable, key=lambda case: (case.level or "", case.precision is not GitPrecision.EXACT)
+            usable,
+            key=lambda case: (
+                case.level or "",
+                case.precision is not GitPrecision.EXACT,
+                len(case.caveats),
+            ),
         )
 
     def _gather(self, item: ClusterCase, known: Mapping[str, bool]) -> Evidence:
