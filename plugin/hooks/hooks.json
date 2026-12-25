@@ -1,0 +1,236 @@
+{
+  "description": "Records session events to a local database",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUse": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PostToolUseFailure": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "PermissionDenied": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Interrupt": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ],
+            "async": true,
+            "timeout": 10
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "uv",
+            "args": [
+              "run",
+              "--quiet",
+              "--no-project",
+              "--no-config",
+              "--no-python-downloads",
+              "--offline",
+              "--python",
+              ">=3.11",
+              "python",
+              "-I",
+              "-S",
+              "${CLAUDE_PLUGIN_ROOT}/hooks/capture.py"
+            ]
+          }
+        ]
+      }
+    ]
+  }
+}
