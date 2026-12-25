@@ -62,11 +62,15 @@ rearview judge --dry-run
 rearview judge
 rearview cluster
 rearview propose
-rearview replay --dry-run
-rearview replay
+rearview rules
+rearview replay --rule 1 --dry-run
+rearview replay --rule 1
 rearview report
 rearview report --html
 ```
+
+Replay one rule at a time. All rules together can need more than the 40 replays that one run
+allows, and then nothing starts.
 
 Every stage continues where it stopped, so you can run it again at any time. Inside Claude Code,
 `/rearview:report` shows the same report.
