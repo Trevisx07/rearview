@@ -12,16 +12,23 @@ from rearview.jsontypes import JsonObject, get_str
 from rearview.llm import Completer, LlmRequest
 from rearview.storage.consolidations import ConsolidationRepository, RuleGroup
 
-PROMPT_VERSION = "consolidate-1"
+PROMPT_VERSION = "consolidate-2"
 
 _SYSTEM_PROMPT = """\
 You receive short rules, each drawn from one moment where a developer corrected a coding agent.
 Find rules that state the same instruction in different words.
 
-Two rules state the same instruction if one single line in a rules file would have prevented
-both mistakes, in the same kind of situation. A shared topic is not enough: "Run the tests
-before finishing" and "Do not delete tests" are both about tests and are different
-instructions. When in doubt, leave a rule out. Most rules are one of a kind.
+Test each possible group like this. Write the one line for a rules file that covers the group.
+Then check every rule in it: would an agent that follows your line have avoided that mistake?
+Would the developer recognise it as the same complaint made again? Keep the rule only if both
+are true. The objects may differ. "Do not add tests I did not ask for" and "Leave out extra log
+output nobody requested" are the same complaint: no unrequested extras. But a shared topic is
+not enough. "Run the tests before finishing" and "Do not delete tests" are both about tests and
+are different instructions. Your line must stay specific enough to act on. "Do what the user
+wants" covers everything and says nothing.
+
+Look for such groups actively, including groups of three or more loose rules. Many rules will
+still be one of a kind. Leave those out.
 
 CLUSTERS are groups that exist already, each shown by its most typical rule. You may add loose
 rules to a cluster. You must not combine clusters. LOOSE RULES are not in any group. You may
@@ -32,7 +39,7 @@ For each group return:
 - rules: the numbers of the loose rules
 - reason: the one instruction they share, at most 25 words
 
-Return only groups you are sure of. An empty list is a good answer."""
+Return an empty list if there are no such groups."""
 
 _SCHEMA: JsonObject = {
     "type": "object",
