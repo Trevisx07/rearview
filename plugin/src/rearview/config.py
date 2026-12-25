@@ -14,6 +14,8 @@ PROJECT_DIR_ENV = "CLAUDE_PROJECT_DIR"
 DEV_DIR_NAME = f".{PRODUCT_NAME}-dev"
 DATABASE_NAME = f"{PRODUCT_NAME}.db"
 ERROR_LOG_NAME = "capture-errors.log"
+SETTINGS_NAME = "settings.toml"
+SCRATCH_DIR_NAME = "scratch"
 
 # Counts text content. Stored JSON is slightly larger because of quoting.
 MAX_PAYLOAD_BYTES = 8 * 1024
@@ -33,7 +35,7 @@ PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 
 
 class ConfigError(Exception):
-    """The environment does not say where data should live."""
+    """The environment or the settings file needs fixing by the user."""
 
 
 def claude_config_dir(env: Mapping[str, str]) -> Path:

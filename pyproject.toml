@@ -39,4 +39,5 @@ ignore = ["PLR0913"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["PLR2004"]
+"tests/live/*" = ["T20"]
 "plugin/src/rearview/cli.py" = ["T20"]
