@@ -41,7 +41,9 @@ def plan(
         for position, case in enumerate(cases):
             arms = list(Arm) if (number + position) % 2 == 0 else list(reversed(Arm))
             trials += [
-                Trial(case, arm) for arm in arms if done[case.candidate_id, arm.value] <= number
+                Trial(case, arm)
+                for arm in arms
+                if done[case.candidate_id, arm.value, _level(case)] <= number
             ]
     return trials
 
@@ -132,6 +134,7 @@ class Experiment:
                 session_id=run.session_id,
                 candidate_id=result.trial.case.candidate_id,
                 arm=result.trial.arm.value,
+                level=_level(result.trial.case),
                 model=self._store.model,
                 prompt_version=PROMPT_VERSION,
                 started_at=result.started_at,
@@ -140,6 +143,10 @@ class Experiment:
                 problem=result.problem,
             ),
         )
+
+
+def _level(case: ReplayCase) -> str:
+    return case.level.value if case.level else ""
 
 
 def _is_decided(check: Check | None, log: ActionLog) -> bool:

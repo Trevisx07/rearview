@@ -32,6 +32,7 @@ class Action:
     command: str = ""
     path: str = ""
     outcome: Outcome = Outcome.RAN
+    content: str = ""  # what an edit wrote
 
     @property
     def edits(self) -> bool:
@@ -56,7 +57,16 @@ def action_from_tool(
     tool: str, values: Mapping[str, object], outcome: Outcome = Outcome.RAN
 ) -> Action:
     path = values.get("file_path") or values.get("notebook_path") or values.get("path") or ""
-    return Action(tool, str(values.get("command") or ""), str(path), outcome)
+    return Action(tool, str(values.get("command") or ""), str(path), outcome, _written(values))
+
+
+def _written(values: Mapping[str, object]) -> str:
+    edits = values.get("edits")
+    parts = [values, *(edits if isinstance(edits, list) else [])]
+    texts = [
+        part.get("content") or part.get("new_string") for part in parts if isinstance(part, Mapping)
+    ]
+    return "\n...\n".join(text for text in texts if isinstance(text, str))
 
 
 def log_from_moments(moments: Sequence[Moment]) -> ActionLog:

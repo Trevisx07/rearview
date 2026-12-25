@@ -2,6 +2,7 @@
 
 import argparse
 import os
+from pathlib import Path
 
 from rearview import config, theme
 from rearview.backfill import (
@@ -114,7 +115,7 @@ def _stage_lines(stages: StageStats) -> tuple[str, ...]:
 
 
 def doctor(_arguments: argparse.Namespace) -> int:
-    checks = run_checks(os.environ, Tools(version_of=installed_version))
+    checks = run_checks(os.environ, Tools(version_of=installed_version), Path.cwd())
     for check in checks:
         label = paint("fix ", theme.RED) if check.fix else paint("ok  ", theme.GREEN)
         print(f"{label}{check.name}: {check.detail}")

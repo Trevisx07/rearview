@@ -14,6 +14,7 @@ from rearview.config import CLAUDE_CONFIG_ENV, DATABASE_NAME, ERROR_LOG_NAME, HO
 from rearview.doctor import Tools, run_checks
 from rearview.jsontypes import JsonValue
 from rearview.llm import CallOutcome, LlmRequest, Usage
+from repos import make_repo
 from transcripts import PROJECT, TranscriptBuilder
 
 NOW = datetime(2026, 12, 10, 12, 0, tzinfo=UTC)
@@ -83,7 +84,10 @@ def tools(**versions: str | None) -> Tools:
 
 def failing(home: Path, tools: Tools) -> dict[str, str]:
     env = {HOME_ENV: str(home), CLAUDE_CONFIG_ENV: str(home.parent / "claude")}
-    return {check.name: check.fix for check in run_checks(env, tools) if check.fix}
+    project = home.parent / "project"
+    if not project.exists():
+        make_repo(project, "2026-12-01T10:00:00Z")
+    return {check.name: check.fix for check in run_checks(env, tools, project) if check.fix}
 
 
 def test_doctor_passes_on_a_healthy_setup(home: Path) -> None:
@@ -252,3 +256,19 @@ def test_everyday_commands_do_not_load_the_clustering_libraries() -> None:
         [sys.executable, "-c", probe], capture_output=True, text=True, check=True
     )
     assert result.stdout.strip() == "set()"
+
+
+def test_doctor_warns_when_a_project_cannot_replay_exactly(home: Path, tmp_path: Path) -> None:
+    def advice(project: Path) -> str:
+        env = {HOME_ENV: str(home), CLAUDE_CONFIG_ENV: str(tmp_path)}
+        [check] = [c for c in run_checks(env, tools(), project) if c.name == "replay"]
+        return f"{check.detail} {check.fix}"
+
+    (tmp_path / "plain").mkdir()
+    make_repo(tmp_path / "repo", "2026-12-01T10:00:00Z")
+    (tmp_path / "repo" / "project").mkdir()
+    (tmp_path / "repo" / "project" / "a.py").write_text("x")
+    assert "not in git" in advice(tmp_path / "plain")
+    assert "untracked inside the repository" in advice(tmp_path / "repo" / "project")
+    assert "at level A" in advice(tmp_path / "repo")
+    assert "git init" not in advice(tmp_path / "repo")

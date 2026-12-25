@@ -10,6 +10,7 @@ from dataclasses import dataclass
 from pathlib import Path
 
 from rearview import config
+from rearview.replay.git import GitError, git
 from rearview.storage.connection import open_database
 from rearview.storage.migrations import SchemaError
 
@@ -47,7 +48,7 @@ def installed_version(name: str) -> str | None:
     return result.stdout.strip() or None
 
 
-def run_checks(env: Mapping[str, str], tools: Tools) -> list[Check]:
+def run_checks(env: Mapping[str, str], tools: Tools, project: Path) -> list[Check]:
     checks = [
         _python(),
         _tool(tools, "uv", "Install uv from https://docs.astral.sh/uv. The hooks start with it."),
@@ -55,6 +56,7 @@ def run_checks(env: Mapping[str, str], tools: Tools) -> list[Check]:
         _claude(tools),
         _transcripts(env),
         _internal_flag(env),
+        _replay_level(project),
     ]
     try:
         home = config.resolve_home(env)
@@ -102,6 +104,23 @@ def _internal_flag(env: Mapping[str, str]) -> Check:
         f"{config.INTERNAL_ENV}=1 stops all capture from this shell",
         f"Unset {config.INTERNAL_ENV}.",
     )
+
+
+def _replay_level(project: Path) -> Check:
+    """Mistakes made outside git can only be replayed with rebuilt files, or none."""
+    name = "replay"
+    fix = f"Run git init in {project} and commit your files, so that mistakes replay exactly."
+    try:
+        root = Path(git(project, "rev-parse", "--show-toplevel").rstrip("\n"))
+        if not git(project, "ls-files", "--", "."):
+            detail = f"{project} has no files in git"
+            if root != project.resolve():
+                detail = f"{project} lies untracked inside the repository {root}"
+            return Check(name, f"{detail}. Level A is not possible", fix)
+        git(project, "rev-parse", "--verify", "--quiet", "HEAD")
+    except GitError:
+        return Check(name, f"{project} is not in git or has no commit. No level A replays", fix)
+    return Check(name, f"{project} is in git, new mistakes can be replayed at level A")
 
 
 def _data_directory(home: Path) -> Check:

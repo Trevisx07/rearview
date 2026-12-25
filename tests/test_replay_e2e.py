@@ -10,9 +10,9 @@ import pytest
 
 from fake_api import ToolCall, fake_api
 from rearview.actions import ActionLog, Outcome
-from rearview.replay import ClaudeAgent, GitSandbox, RunLimits
+from rearview.replay import ClaudeAgent, DisposableSandbox, RunLimits
 from rearview.replay.agent import find_invalidity
-from rearview.replay.types import AgentRun, Source, Stop
+from rearview.replay.types import AgentRun, GitSource, Stop
 from repos import git, make_repo
 from test_sandbox import snapshot
 
@@ -53,8 +53,8 @@ class Replay:
                 "CLAUDE_CONFIG_DIR": str(self.folder / "config"),
             }
             agent = ClaudeAgent(env, "sonnet", RunLimits(12, 60, 1.0), use_api_key=True)
-            sandbox = GitSandbox(self.folder / "replays")
-            with sandbox.open(Source(self.source, "", self.commit, "main"), rule) as work:
+            sandbox = DisposableSandbox(self.folder / "replays")
+            with sandbox.open(GitSource(self.source, "", self.commit, "main"), rule) as work:
                 run = agent.run(work, "add zod", is_decided)
                 problem = find_invalidity(run, work)
             self.sent = api.sent_text

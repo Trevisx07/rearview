@@ -8,18 +8,22 @@ import pytest
 from rearview.actions import Action, ActionLog
 from rearview.checks import parse_check
 from rearview.grading import Outcome, grade_runs, summarize
+from rearview.grading.judge import render_runs
 from rearview.jsontypes import JsonObject, JsonValue
 from rearview.llm import ErrorKind, LlmError, LlmRequest, RateLimitedError, Usage
 from rearview.replay.cases import PROMPT_VERSION, ReplayCase
 from rearview.replay.experiment import Experiment, plan
-from rearview.replay.types import AgentRun, Arm, Source, Stop, Workspace
+from rearview.replay.types import AgentRun, Arm, GitSource, Level, Source, Stop, Workspace
 from rearview.storage.llm_calls import LlmCallRepository, internal_session_ids
-from rearview.storage.replays import ReplayRepository, StoredCase
+from rearview.storage.replays import GradedRun, ReplayRepository, StoredCase, UngradedRun
 from rearview.storage.rules import CheckAttempt, Rule, RuleDraft, RuleRepository
 from sessions import add_cluster
 
 NPM: JsonObject = {"kind": "forbidden_command", "patterns": ["npm"]}
-CASES = [ReplayCase(name, "add zod", Source(Path("/r"), "", "c", "main")) for name in "ab"]
+CASES = [
+    ReplayCase(name, "add zod", Level.REBUILT, GitSource(Path("/r"), "", "c", "main"))
+    for name in "ab"
+]
 
 
 class FakeSandbox:
@@ -69,17 +73,17 @@ class Setup:
         self.store = ReplayRepository(conn, "sonnet", PROMPT_VERSION)
         self.check = parse_check(spec) if spec else None
         cluster = add_cluster(conn, ["npm i"] * 3)
-        attempts = [CheckAttempt(spec)] if spec else []
-        draft = RuleDraft(
-            cluster, "Use bun.", "user", None, "claude_md", "", "", "", attempts=attempts
-        )
+        draft = RuleDraft(cluster, "Use bun.", "user", None, "claude_md", "", "", "")
         rules = RuleRepository(conn)
-        rules.add(draft, "m", "p")
+        rule_id = rules.add(draft, "m", "p")
+        rules.save_checks(rule_id, [CheckAttempt(spec)] if spec else [], "v")
         self.rule: Rule = rules.rules()[0]
         self.store.save_cases(
             self.rule.rule_id,
             [
-                StoredCase(case.candidate_id, "/r", "", "c", "main", "exact", False, "add zod", "")
+                StoredCase(
+                    case.candidate_id, "/r", "", "c", "main", "exact", "add zod", "", "B", 1, []
+                )
                 for case in CASES
             ],
         )
@@ -111,6 +115,7 @@ def test_from_runs_to_outcome(setup: Setup) -> None:
     assert summary.outcome is Outcome.IMPROVED
     assert (summary.with_rule.passed, summary.with_rule.runs) == (6, 6)
     assert (summary.without.passed, summary.without.runs) == (0, 6)
+    assert [(level.level, level.cases) for level in summary.levels] == [("B", 2)]
 
 
 def test_finished_runs_are_not_repeated(setup: Setup) -> None:
@@ -170,8 +175,8 @@ def test_model_grades_once_and_does_not_learn_the_arm(connection: sqlite3.Connec
     setup.run(FakeAgent())
     for _ in range(2):
         grade_runs(setup.rule, setup.store, grader, "m")
-    assert len(grader.prompts) == 1
-    assert "with" not in grader.prompts[0].lower()
+    assert len(grader.prompts) == 2
+    assert not any("with" in prompt.lower() for prompt in grader.prompts)
     assert summarize(setup.store.graded_runs(1)).outcome is Outcome.IMPROVED
 
 
@@ -182,6 +187,25 @@ def test_run_cut_off_without_a_violation_is_undecided(setup: Setup) -> None:
     summary = summarize(setup.store.graded_runs(1))
     assert summary.undecided == 2
     assert summary.outcome is Outcome.NOT_ENOUGH_CASES
+
+
+def test_levels_are_counted_apart() -> None:
+    runs = [
+        GradedRun(case, arm, level, "passed" if arm == "with" else "violated")
+        for case, level in (("a", "A"), ("b", "C"))
+        for arm in ("with", "without") * 3
+    ]
+    summary = summarize(runs)
+    assert summary.outcome is Outcome.IMPROVED
+    assert [(item.level, item.with_rule.runs) for item in summary.levels] == [("A", 3), ("C", 3)]
+
+
+def test_grader_sees_what_was_written() -> None:
+    action = Action("Write", path="a.py", content="x" * 5_000)
+    text = render_runs("r", [UngradedRun("s", "do it", ActionLog((action,) * 9, finished=True))])
+    assert "WROTE:" in text
+    assert "(cut)" in text
+    assert text.count("x") < 10_000
 
 
 def test_no_runs() -> None:

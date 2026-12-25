@@ -1,13 +1,13 @@
-"""Makes a disposable copy of a repository as it was at one commit."""
+"""Makes a disposable copy of a project: a repository at one commit, or a set of files."""
 
 import shutil
 import uuid
-from collections.abc import Iterator
+from collections.abc import Iterator, Mapping
 from contextlib import contextmanager
 from pathlib import Path
 
 from rearview.replay.git import GitError, git
-from rearview.replay.types import SandboxError, Source, Workspace
+from rearview.replay.types import GitSource, SandboxError, Source, Workspace
 
 # These can start programs or widen permissions. The user's own Claude Code configuration may
 # trust the folder above the copy, so the files must not be there at all.
@@ -16,7 +16,7 @@ _RULE_FILE = "CLAUDE.md"
 _LINK_MODE = "120000"
 
 
-class GitSandbox:
+class DisposableSandbox:
     """Fetches one commit into a new repository instead of cloning.
 
     The copy then has no remote, no later history that would give the answer away, and no
@@ -30,13 +30,18 @@ class GitSandbox:
     @contextmanager
     def open(self, source: Source, rule: str | None) -> Iterator[Workspace]:
         home = self._folder.resolve() / uuid.uuid4().hex[:12]
-        root = home / source.repo.name
+        root = home / (source.repo.name if isinstance(source, GitSource) else source.name)
         root.mkdir(parents=True)
         try:
             try:
-                _copy_commit(source, root)
-                _remove_risky_files(root)
-                folder = root / source.subfolder
+                git(root, "init", "--quiet", "--template=")
+                folder = root
+                if isinstance(source, GitSource):
+                    _copy_commit(source, root)
+                    _remove_risky_files(root)
+                    folder = root / source.subfolder
+                else:
+                    _write_files(source.files, root)
                 rule_file = _write_rule(root, folder, rule) if rule else None
                 _verify(root)
             except (GitError, OSError) as error:
@@ -47,8 +52,16 @@ class GitSandbox:
                 shutil.rmtree(home, ignore_errors=True)
 
 
-def _copy_commit(source: Source, root: Path) -> None:
-    git(root, "init", "--quiet", "--template=")
+def _write_files(files: Mapping[str, str], root: Path) -> None:
+    """The copy keeps its empty repository. Without one, git would find the repository that the
+    data directory may lie in, and Claude Code would show its history to the agent."""
+    for name, text in files.items():
+        path = root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(text, encoding="utf-8", newline="")
+
+
+def _copy_commit(source: GitSource, root: Path) -> None:
     git(
         root,
         *("-c", "protocol.version=2", "fetch", "--quiet", "--no-tags", "--no-write-fetch-head"),

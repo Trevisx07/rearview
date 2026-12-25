@@ -1,11 +1,14 @@
 """Grades finished runs, by code where a check exists, and sums up each rule."""
 
+import hashlib
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
 from rearview.checks import Status, evaluate, parse_check
 from rearview.grading.judge import PROMPT_VERSION, judge_runs
 from rearview.grading.outcome import ArmCount, Outcome, decide
+from rearview.jsontypes import JsonObject
 from rearview.llm import Completer
 from rearview.payload import build_payload
 from rearview.storage.replays import Grade, GradedRun, ReplayRepository
@@ -20,15 +23,30 @@ _GRADES = {
 
 
 @dataclass(frozen=True, slots=True)
+class LevelCount:
+    """Results at one fidelity level. cases have a clear grade in both arms."""
+
+    level: str
+    cases: int
+    without: ArmCount
+    with_rule: ArmCount
+
+
+@dataclass(frozen=True, slots=True)
 class Summary:
+    """levels tells the reader what the total is made of. Several levels are never hidden."""
+
     outcome: Outcome
     without: ArmCount
     with_rule: ArmCount
     undecided: int
+    levels: tuple[LevelCount, ...]
 
 
 def grade_runs(rule: Rule, store: ReplayRepository, llm: Completer, judge_model: str) -> None:
-    graded_by = "code" if rule.check else f"{judge_model} {PROMPT_VERSION}"
+    graded_by = (
+        f"code {_fingerprint(rule.check)}" if rule.check else f"{judge_model} {PROMPT_VERSION}"
+    )
     runs = store.ungraded(rule.rule_id, graded_by)
     if not runs:
         return
@@ -49,13 +67,28 @@ def grade_runs(rule: Rule, store: ReplayRepository, llm: Completer, judge_model:
     store.save_grades(grades, graded_by)
 
 
+def _fingerprint(check: JsonObject) -> str:
+    """A changed check grades every run again."""
+    return hashlib.sha256(json.dumps(check, sort_keys=True).encode()).hexdigest()[:12]
+
+
 def summarize(runs: Sequence[GradedRun]) -> Summary:
-    """A case counts only if both arms have a clear grade for it."""
     clear = [run for run in runs if run.grade != "undecided"]
-    arms = {arm: [run for run in clear if run.arm == arm] for arm in ("without", "with")}
-    cases = set.intersection(*({run.candidate_id for run in arm} for arm in arms.values()))
-    without, with_rule = (
-        ArmCount(sum(run.grade == "passed" for run in arm), len(arm)) for arm in arms.values()
+    total = _count("", clear)
+    names = sorted({run.level for run in clear})
+    return Summary(
+        outcome=decide(total.cases, total.without, total.with_rule),
+        without=total.without,
+        with_rule=total.with_rule,
+        undecided=len(runs) - len(clear),
+        levels=tuple(_count(name, [run for run in clear if run.level == name]) for name in names),
     )
-    outcome = decide(len(cases), without, with_rule)
-    return Summary(outcome, without, with_rule, len(runs) - len(clear))
+
+
+def _count(level: str, runs: Sequence[GradedRun]) -> LevelCount:
+    arms = [[run for run in runs if run.arm == arm] for arm in ("without", "with")]
+    cases = set.intersection(*({run.candidate_id for run in arm} for arm in arms))
+    without, with_rule = (
+        ArmCount(sum(run.grade == "passed" for run in arm), len(arm)) for arm in arms
+    )
+    return LevelCount(level, len(cases), without, with_rule)

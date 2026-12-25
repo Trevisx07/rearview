@@ -1,7 +1,7 @@
 """Turns a past correction into a situation that can be repeated, or says why it cannot."""
 
 import re
-from collections.abc import Sequence, Set
+from collections.abc import Callable, Mapping, Sequence, Set
 from dataclasses import dataclass, replace
 from enum import StrEnum
 from pathlib import Path
@@ -11,11 +11,11 @@ from rearview.checks import Check, Status, evaluate
 from rearview.git_state import GitPrecision, GitState
 from rearview.history import Mistake, find_mistake
 from rearview.replay.git import GitError, git
-from rearview.replay.types import Source
+from rearview.replay.types import FileSource, GitSource, Level, Source
 from rearview.storage.moments import Moment
 from rearview.storage.rules import ClusterCase
 
-PROMPT_VERSION = "replay-1"
+PROMPT_VERSION = "replay-2"
 
 _MAX_EARLIER_REQUESTS = 3
 _MAX_REQUEST_CHARS = 300
@@ -32,6 +32,10 @@ _SYSTEM_FOLDERS = ("/dev/", "/usr/", "/bin/", "/etc/", "/proc/")
 _INCOMPLETE = re.compile(r"\[truncated \d+ bytes\]|\[(?:image|document)\]")
 
 
+_PARTIAL_FOLDER = (
+    "This folder holds only part of the project. Files that are missing here do exist in the "
+    "real one."
+)
 _NO_STATE = GitState(GitPrecision.UNKNOWN)
 
 
@@ -39,8 +43,21 @@ class Problem(StrEnum):
     NO_REQUEST = "no request before the correction"
     REQUEST_CUT = "the request is incomplete or had an image"
     NOT_FLAGGED = "the check does not flag the original mistake"
-    EXTERNAL = "needed the network or an external tool"
-    OUTSIDE = "worked on files outside the project"
+    NEEDS_FILES = "needs project files that cannot be restored"
+    UNDECIDED = "a model has not yet decided whether it needs files"
+
+
+class Caveat(StrEnum):
+    """What a replay cannot repeat. The case still counts, and the caveat is shown."""
+
+    EXTERNAL = "the original used the network or an external tool"
+    OUTSIDE = "the original used files outside the project"
+    LOST_CHANGES = "uncommitted changes are missing"
+
+
+class NoCommit(StrEnum):
+    """Why level A is not available."""
+
     FOLDER_MISSING = "the project folder is gone"
     NOT_A_REPOSITORY = "not a git repository"
     PARTIAL_CLONE = "a partial clone, which git would change when reading it"
@@ -51,39 +68,69 @@ class Problem(StrEnum):
 
 @dataclass(frozen=True, slots=True)
 class ReplayCase:
-    """has_lost_changes means that uncommitted work existed, which the copy does not have."""
+    """level and source are set exactly if there is no problem."""
 
     candidate_id: str
     prompt: str = ""
+    level: Level | None = None
     source: Source | None = None
     precision: GitPrecision = GitPrecision.UNKNOWN
-    has_lost_changes: bool = False
+    caveats: tuple[str, ...] = ()
     problem: Problem | None = None
 
+    @property
+    def rebuilt_files(self) -> int:
+        return len(self.source.files) if isinstance(self.source, FileSource) else 0
 
-def assess(
-    case: ClusterCase,
-    moments: Sequence[Moment],
-    state: GitState | None,
-    check: Check | None,
-    possible_corrections: Set[str],
-) -> ReplayCase:
-    state = state or _NO_STATE
-    result = ReplayCase(case.candidate_id, precision=state.precision)
-    mistake = find_mistake(moments, case.candidate_id)
+
+@dataclass(frozen=True, slots=True)
+class Evidence:
+    """What is known about one case. needs_files is None until a model has decided."""
+
+    moments: Sequence[Moment]
+    state: GitState | None
+    possible_corrections: Set[str]
+    rebuild: Callable[[], Mapping[str, str]]
+    needs_files: bool | None = None
+
+
+def assess(case: ClusterCase, evidence: Evidence, check: Check | None) -> ReplayCase:
+    """Pick the highest level the case can be replayed at."""
+    result = ReplayCase(case.candidate_id)
+    mistake = find_mistake(evidence.moments, case.candidate_id)
     if mistake is None:
         return replace(result, problem=Problem.NO_REQUEST)
+    if _INCOMPLETE.search(mistake.request.fields.get("text", "")):
+        return replace(result, problem=Problem.REQUEST_CUT)
+    before = _actions_before_mistake(mistake.log, check)
+    if before is None:
+        return replace(result, problem=Problem.NOT_FLAGGED)
+
     project = Path(case.project)
-    result = replace(
-        result,
-        prompt=_render_prompt(mistake, project, possible_corrections),
-        has_lost_changes=bool(state.dirty or _edited(mistake.earlier)),
+    prompt = _render_prompt(mistake, project, evidence.possible_corrections)
+    caveats = _find_caveats(before, project)
+    state = evidence.state or _NO_STATE
+    commit = _locate(project, state)
+    if isinstance(commit, GitSource):
+        if state.dirty or _edited(mistake.earlier):
+            caveats += (Caveat.LOST_CHANGES,)
+        return ReplayCase(case.candidate_id, prompt, Level.COMMIT, commit, state.precision, caveats)
+    prompt = f"{_PARTIAL_FOLDER}\n\n{prompt}"
+    return _use_files(
+        replace(result, prompt=prompt, caveats=(commit, *caveats)), project.name, evidence
     )
-    # The repository comes first, because that is the reason the user can do something about.
-    located = _locate(project, state)
-    if isinstance(located, Problem):
-        return replace(result, problem=located)
-    return replace(result, source=located, problem=_find_history_problem(mistake, project, check))
+
+
+def _use_files(case: ReplayCase, name: str, evidence: Evidence) -> ReplayCase:
+    """Without a commit, rebuild files. Without files, only some requests make sense."""
+    files = evidence.rebuild()
+    if files:
+        return replace(case, level=Level.REBUILT, source=FileSource(name, files))
+    if evidence.needs_files is None:
+        return replace(case, problem=Problem.UNDECIDED)
+    if evidence.needs_files:
+        return replace(case, problem=Problem.NEEDS_FILES)
+    return replace(case, level=Level.REQUEST, source=FileSource(name, {}))
 
 
 def _render_prompt(mistake: Mistake, project: Path, possible_corrections: Set[str]) -> str:
@@ -104,7 +151,9 @@ def _render_prompt(mistake: Mistake, project: Path, possible_corrections: Set[st
     files = [_shorten(path, project) for path in _edited(mistake.earlier)]
     if files:
         parts.append(f"Files changed so far: {', '.join(files[:_MAX_FILES])}")
-    return "\n\n".join([*parts, f"Now: {request}" if parts else request])
+    text = "\n\n".join([*parts, f"Now: {request}" if parts else request])
+    # The copy lives elsewhere, and the agent must not go looking for the original.
+    return text.replace(str(project), ".")
 
 
 def _edited(moments: Sequence[Moment]) -> list[str]:
@@ -119,20 +168,20 @@ def _shorten(path: str, project: Path) -> str:
         return Path(path).name
 
 
-def _find_history_problem(mistake: Mistake, project: Path, check: Check | None) -> Problem | None:
-    if _INCOMPLETE.search(mistake.request.fields.get("text", "")):
-        return Problem.REQUEST_CUT
-    before = mistake.log.actions
-    if check is not None:
-        position = _first_violation(check, mistake.log)
-        if position is None:
-            return Problem.NOT_FLAGGED
-        before = before[:position]
-    if any(_is_external(action) for action in before):
-        return Problem.EXTERNAL
-    if any(_leaves(action, project) for action in before):
-        return Problem.OUTSIDE
-    return None
+def _actions_before_mistake(log: ActionLog, check: Check | None) -> Sequence[Action] | None:
+    """All actions if no check can tell. None if the check does not see the mistake."""
+    if check is None:
+        return log.actions
+    position = _first_violation(check, log)
+    return None if position is None else log.actions[:position]
+
+
+def _find_caveats(actions: Sequence[Action], project: Path) -> tuple[str, ...]:
+    found = (
+        (Caveat.EXTERNAL, any(_is_external(action) for action in actions)),
+        (Caveat.OUTSIDE, any(_leaves(action, project) for action in actions)),
+    )
+    return tuple(caveat for caveat, applies in found if applies)
 
 
 def _first_violation(check: Check, log: ActionLog) -> int | None:
@@ -160,26 +209,26 @@ def _leaves(action: Action, project: Path) -> bool:
     )
 
 
-def _locate(project: Path, state: GitState) -> Source | Problem:
+def _locate(project: Path, state: GitState) -> GitSource | NoCommit:
     if not project.is_dir():
-        return Problem.FOLDER_MISSING
+        return NoCommit.FOLDER_MISSING
     try:
         root = Path(git(project, "rev-parse", "--show-toplevel").rstrip("\n"))
     except GitError:
-        return Problem.NOT_A_REPOSITORY
+        return NoCommit.NOT_A_REPOSITORY
     if state.commit is None:
-        return Problem.COMMIT_UNKNOWN
+        return NoCommit.COMMIT_UNKNOWN
     if ".promisor" in git(root, "config", "--local", "--list", "--name-only"):
-        return Problem.PARTIAL_CLONE
+        return NoCommit.PARTIAL_CLONE
     subfolder = project.resolve().relative_to(root.resolve()).as_posix()
     subfolder = "" if subfolder == "." else subfolder
-    return _find_commit(Source(root, subfolder, state.commit, state.branch or "main"))
+    return _find_commit(GitSource(root, subfolder, state.commit, state.branch or "main"))
 
 
-def _find_commit(source: Source) -> Source | Problem:
+def _find_commit(source: GitSource) -> GitSource | NoCommit:
     folder = f"{source.subfolder or '.'}/"
     try:
         tree = git(source.repo, "ls-tree", "--name-only", source.commit, "--", folder)
     except GitError:
-        return Problem.COMMIT_GONE
-    return source if tree else Problem.NOT_TRACKED
+        return NoCommit.COMMIT_GONE
+    return source if tree else NoCommit.NOT_TRACKED

@@ -5,7 +5,6 @@ import os
 import sqlite3
 from collections.abc import Sequence
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 
 from rearview import config
@@ -20,21 +19,20 @@ from rearview.commands.console import (
 from rearview.commands.models import make_client, readable_errors
 from rearview.commands.rule_text import print_cases, print_summary, print_title, reason_to_skip
 from rearview.grading import MIN_CASES, Outcome, grade_runs, summarize
+from rearview.llm import Completer
 from rearview.replay import (
     PROMPT_VERSION,
+    CaseSelector,
     ClaudeAgent,
+    DisposableSandbox,
     Experiment,
-    GitSandbox,
     RunLimits,
     SandboxError,
     Trial,
     plan,
-    select_cases,
 )
 from rearview.settings import Settings, load_settings
-from rearview.storage.git_snapshots import GitSnapshotRepository
 from rearview.storage.llm_calls import LlmCallRepository
-from rearview.storage.moments import session_moments
 from rearview.storage.replays import ReplayRepository
 from rearview.storage.rules import Rule, RuleRepository
 
@@ -51,9 +49,11 @@ def replay(arguments: argparse.Namespace) -> int:
     with existing_database() as conn, readable_errors():
         rules = RuleRepository(conn)
         store = ReplayRepository(conn, settings.replay_model, PROMPT_VERSION)
+        transcripts = config.claude_config_dir(os.environ) / "projects"
         plans = _plan_runs(
-            conn,
             _chosen_rules(rules, arguments.rule),
+            CaseSelector(conn, store, transcripts, settings.writer_model),
+            None if arguments.dry_run else make_client(conn, home, settings),
             cases=arguments.cases or settings.replay_cases,
             runs=arguments.runs or settings.replay_runs,
             store=store,
@@ -80,34 +80,33 @@ def replay(arguments: argparse.Namespace) -> int:
     return 0
 
 
-def _chosen_rules(rules: RuleRepository, rule_id: int | None) -> Sequence[Rule]:
-    found = [rule for rule in rules.rules() if rule_id in (None, rule.rule_id)]
-    if not found:
-        known = "" if rule_id is None else f" with number {rule_id}"
+def _chosen_rules(rules: RuleRepository, wanted: Sequence[int] | None) -> Sequence[Rule]:
+    found = {rule.rule_id: rule for rule in rules.rules()}
+    unknown = [str(number) for number in wanted or () if number not in found]
+    if unknown or not found:
+        known = f" with number {', '.join(unknown)}" if unknown else ""
         raise CommandError(f"There is no rule{known}. Run {config.PRODUCT_NAME} rules.")
-    return found
+    return [found[number] for number in wanted or found]
 
 
 def _plan_runs(
-    conn: sqlite3.Connection,
     rules: Sequence[Rule],
+    selector: CaseSelector,
+    llm: Completer | None,
     *,
     cases: int,
     runs: int,
     store: ReplayRepository,
 ) -> Sequence[_Plan]:
     plans = []
-    read_moments = partial(session_moments, conn)
     for rule in rules:
         print_title(rule)
         reason = reason_to_skip(rule)
         if reason:
             print(f"    not replayed: {reason}")
             continue
-        usable = select_cases(
-            rule, RuleRepository(conn), store, GitSnapshotRepository(conn), read_moments
-        )
-        print_cases(store.problems(rule.rule_id))
+        usable = selector.select(rule, llm)
+        print_cases(store.problems(rule.rule_id), store.levels(rule.rule_id))
         if len(usable) < MIN_CASES:
             print(f"    {Outcome.NOT_ENOUGH_CASES}")
             continue
@@ -124,7 +123,7 @@ def _make_experiment(
     return Experiment(
         store,
         LlmCallRepository(conn),
-        GitSandbox(config.replays_dir(home, os.environ), keep=keep),
+        DisposableSandbox(config.replays_dir(home, os.environ), keep=keep),
         ClaudeAgent(os.environ, settings.replay_model, limits, use_api_key=settings.use_api_key),
         settings.replay_parallel,
     )
@@ -139,7 +138,8 @@ def _run_plan(item: _Plan, experiment: Experiment, rules: RuleRepository) -> Non
     try:
         for number, (trial, problem) in enumerate(progress, start=1):
             note = f", not counted: {problem}" if problem else ""
-            print_note(f"    run {number} of {len(item.trials)}, {trial.arm} the rule{note}")
+            place = f"run {number} of {len(item.trials)}, level {trial.case.level}"
+            print_note(f"    {place}, {trial.arm} the rule{note}")
             if not problem:
                 rules.mark_tested(rule.rule_id)
     except SandboxError as error:

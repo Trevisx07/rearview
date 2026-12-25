@@ -22,9 +22,11 @@ class StoredCase:
     commit: str
     branch: str
     precision: str
-    has_lost_changes: bool
     prompt: str
     problem: str
+    level: str
+    rebuilt_files: int
+    caveats: Sequence[str]
 
 
 @dataclass(frozen=True, slots=True)
@@ -32,6 +34,7 @@ class StoredRun:
     session_id: str
     candidate_id: str
     arm: str
+    level: str
     model: str
     prompt_version: str
     started_at: str
@@ -58,6 +61,7 @@ class Grade:
 class GradedRun:
     candidate_id: str
     arm: str
+    level: str
     grade: str
 
 
@@ -90,16 +94,17 @@ class ReplayRepository:
         with transaction(self._conn):
             for case in cases:
                 values = asdict(case)
-                values["has_lost_changes"] = int(case.has_lost_changes)
+                values["caveats"] = "\n".join(case.caveats)
                 values["prompt"] = build_payload({"prompt": case.prompt}).fields["prompt"]
                 self._conn.execute(
                     """
-                    INSERT INTO replay_cases VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    INSERT INTO replay_cases VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                     ON CONFLICT DO UPDATE SET
                         repo = excluded.repo, subfolder = excluded.subfolder,
                         commit_sha = excluded.commit_sha, branch = excluded.branch,
                         precision = excluded.precision, prompt = excluded.prompt,
-                        has_lost_changes = excluded.has_lost_changes, problem = excluded.problem
+                        problem = excluded.problem, level = excluded.level,
+                        rebuilt_files = excluded.rebuilt_files, caveats = excluded.caveats
                     """,
                     (rule_id, *values.values()),
                 )
@@ -112,22 +117,31 @@ class ReplayRepository:
         )
         return Counter(dict(rows.fetchall()))
 
-    def valid_runs(self, rule_id: int) -> Counter[tuple[str, str]]:
-        """How many usable runs exist per case and arm."""
+    def levels(self, rule_id: int) -> Counter[str]:
+        """How many cases can be replayed at each level."""
+        rows = self._conn.execute(
+            "SELECT level, count(*) FROM replay_cases WHERE rule_id = ? AND problem = ''"
+            " GROUP BY level",
+            (rule_id,),
+        )
+        return Counter(dict(rows.fetchall()))
+
+    def valid_runs(self, rule_id: int) -> Counter[tuple[str, str, str]]:
+        """How many usable runs exist per case, arm and level."""
         rows = self._conn.execute(
             """
-            SELECT candidate_id, arm, count(*) FROM replay_runs
+            SELECT candidate_id, arm, level, count(*) FROM replay_runs
             WHERE rule_id = ? AND model = ? AND prompt_version = ? AND problem = ''
-            GROUP BY candidate_id, arm
+            GROUP BY candidate_id, arm, level
             """,
             (rule_id, *self._version),
         )
-        return Counter({(row[0], row[1]): row[2] for row in rows})
+        return Counter({(row[0], row[1], row[2]): row[3] for row in rows})
 
     def save_run(self, rule_id: int, run: StoredRun) -> None:
         answer = build_payload({"answer": run.log.final_text}).fields["answer"]
         self._conn.execute(
-            "INSERT INTO replay_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO replay_runs VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 run.session_id,
                 rule_id,
@@ -140,6 +154,7 @@ class ReplayRepository:
                 json.dumps([_store_action(action) for action in run.log.actions]),
                 answer,
                 run.problem,
+                run.level,
             ),
         )
 
@@ -174,13 +189,35 @@ class ReplayRepository:
     def graded_runs(self, rule_id: int) -> Sequence[GradedRun]:
         rows = self._conn.execute(
             """
-            SELECT candidate_id, arm, grade FROM replay_runs JOIN grades USING (session_id)
+            SELECT candidate_id, arm, level, grade FROM replay_runs JOIN grades USING (session_id)
             WHERE rule_id = ? AND model = ? AND prompt_version = ? AND problem = ''
             ORDER BY started_at
             """,
             (rule_id, *self._version),
         )
         return [GradedRun(*row) for row in rows]
+
+    def file_needs(self, model: str, prompt_version: str) -> Mapping[str, bool]:
+        rows = self._conn.execute(
+            """
+            SELECT candidate_id, needs_files FROM file_needs
+            WHERE model = ? AND prompt_version = ?
+            """,
+            (model, prompt_version),
+        )
+        return {row[0]: bool(row[1]) for row in rows}
+
+    def save_file_needs(
+        self, needs: Mapping[str, tuple[bool, str]], model: str, prompt_version: str
+    ) -> None:
+        with transaction(self._conn):
+            self._conn.executemany(
+                "INSERT OR REPLACE INTO file_needs VALUES (?, ?, ?, ?, ?)",
+                [
+                    (candidate_id, model, prompt_version, int(needed), reason)
+                    for candidate_id, (needed, reason) in needs.items()
+                ],
+            )
 
     def usage(self) -> ReplayUsage:
         row = self._conn.execute(
@@ -197,14 +234,22 @@ class ReplayRepository:
 
 
 def _store_action(action: Action) -> Mapping[str, str]:
-    fields = build_payload({"command": action.command, "path": action.path}).fields
+    fields = build_payload(
+        {"command": action.command, "path": action.path, "content": action.content}
+    ).fields
     return {"tool": action.tool, "outcome": action.outcome.value, **fields}
 
 
 def _load_log(actions: str, finished: bool, answer: str) -> ActionLog:
     return ActionLog(
         actions=tuple(
-            Action(item["tool"], item["command"], item["path"], Outcome(item["outcome"]))
+            Action(
+                item["tool"],
+                item["command"],
+                item["path"],
+                Outcome(item["outcome"]),
+                item.get("content", ""),
+            )
             for item in json.loads(actions)
         ),
         finished=finished,

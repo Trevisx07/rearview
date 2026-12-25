@@ -76,7 +76,9 @@ def _build_parser() -> argparse.ArgumentParser:
     propose.set_defaults(command=rules.propose)
 
     replay = commands.add_parser("replay", help="repeat past situations with and without a rule")
-    replay.add_argument("--rule", type=_positive, help="only this rule")
+    replay.add_argument(
+        "--rule", type=_positive, action="append", help="only this rule, can be repeated"
+    )
     replay.add_argument("--cases", type=_positive, help="situations per rule")
     replay.add_argument("--runs", type=_positive, help="runs per situation, with and without")
     replay.add_argument("--dry-run", action="store_true", help="show how many calls it would make")
