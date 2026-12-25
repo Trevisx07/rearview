@@ -4,6 +4,8 @@
 # Local files
 *.docx
 .~lock.*
+/CLAUDE.md
+/.claude/
 
 # Python
 .venv/
