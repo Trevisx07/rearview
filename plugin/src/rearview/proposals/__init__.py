@@ -2,12 +2,14 @@
 
 from rearview.proposals.instructions import InstructionFile, read_instructions
 from rearview.proposals.prompt import PROMPT_VERSION
-from rearview.proposals.service import ProposalResult, propose
+from rearview.proposals.service import ProposalResult, Proposer
+from rearview.proposals.validation import Gate
 
 __all__ = [
     "PROMPT_VERSION",
+    "Gate",
     "InstructionFile",
     "ProposalResult",
-    "propose",
+    "Proposer",
     "read_instructions",
 ]

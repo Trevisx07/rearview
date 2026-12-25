@@ -7,7 +7,7 @@ from rearview.checks import CheckKind
 from rearview.jsontypes import JsonObject
 from rearview.proposals.instructions import InstructionFile
 
-PROMPT_VERSION = "propose-2"
+PROMPT_VERSION = "propose-3"
 NO_CHECK = "none"
 
 SYSTEM_PROMPT = """\
@@ -45,9 +45,13 @@ so a fair attempt is better than none. Think about which command is there when t
 broken, or which command is missing.
 only_after_edit: the requirement applies only if the agent changed files.
 
-The check will be run on the ACTIONS of each correction. It must flag most of them, and it must
-not flag ordinary work, such as listing files or reading code. Write patterns for the general
-behaviour. Do not copy file names or arguments from these cases.
+The check will be run on the ACTIONS of each correction and on hundreds of ordinary turns. It must
+flag most of the corrections and almost none of the ordinary turns, so think about how the two
+differ. It must work in a project it has never seen: describe the behaviour. Names of scripts,
+folders or datasets, and options that only a script of this developer has, are refused. If the
+behaviour cannot be told apart from ordinary work by its commands, answer none.
+
+A cluster may come with RULE TO KEEP. Return that rule unchanged and only write its check.
 
 Return one answer for every cluster."""
 
@@ -99,11 +103,12 @@ class CaseBrief:
 
 @dataclass(frozen=True, slots=True)
 class ClusterBrief:
-    """feedback says what was wrong with an earlier check, for a second try."""
+    """fixed_rule is a text to keep. feedback says what was wrong with an earlier check."""
 
     cluster_id: int
     typical_rule: str
     cases: Sequence[CaseBrief]
+    fixed_rule: str = ""
     feedback: str = ""
 
 
@@ -120,6 +125,8 @@ def _render_cluster(brief: ClusterBrief) -> str:
             f"Correction {number}: {case.rule}\n"
             f"Mistake: {case.mistake}\nWanted: {case.wanted}\nACTIONS\n{actions}"
         )
+    if brief.fixed_rule:
+        parts.append(f"RULE TO KEEP: {brief.fixed_rule}")
     if brief.feedback:
         parts.append(f"YOUR EARLIER CHECK FAILED: {brief.feedback}\nFix it or choose none.")
     return "\n\n".join(parts)

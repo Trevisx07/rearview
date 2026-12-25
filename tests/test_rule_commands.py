@@ -22,6 +22,11 @@ from sessions import add_cluster
 
 class ScriptedWriter:
     def send(self, request: LlmRequest) -> CallOutcome:
+        if request.purpose == "file-needs":
+            cases: list[JsonValue] = [
+                {"case": n, "reason": "x", "needs_files": n > 1} for n in (1, 2, 3)
+            ]
+            return CallOutcome("needs", request.model, Usage(), 1, output={"cases": cases})
         rule: dict[str, JsonValue] = {
             "cluster": 1,
             "rule": "Use bun, never npm.",
@@ -87,7 +92,7 @@ def test_from_cluster_to_outcome(
 
     assert main(["replay", "--cases", "2"]) == 0
     output = capsys.readouterr().out
-    assert "improved: 6 of 6 passed with the rule, 0 of 6 without" in output
+    assert "improved: 6 of 6 passed with the rule, 0 of 6 without, at level A" in output
     assert ScriptedAgent.runs == 12
     assert main(["replay", "--cases", "2"]) == 0
     assert ScriptedAgent.runs == 12
@@ -102,9 +107,12 @@ def test_too_few_cases_run_nothing(
 ) -> None:
     add_cluster(database, ["npm i a"] * 3, [str(tmp_path)] * 3)
     main(["propose"])
+    assert main(["replay", "--dry-run"]) == 0
+    assert "3 a model has not yet decided" in capsys.readouterr().out
     assert main(["replay"]) == 0
     output = capsys.readouterr().out
-    assert "3 not a git repository" in output
+    assert "2 needs project files" in output
+    assert "1 at level C, the request alone" in output
     assert "not enough replayable cases" in output
     assert ScriptedAgent.runs == 0
 

@@ -107,9 +107,10 @@ def fill_database(home: Path, project: Path, commit: str, rule: Rule) -> None:
             "SELECT session_id, occurred_at FROM events WHERE kind = 'user_prompt'"
         ).fetchall():
             snapshots.record(row[0], row[1], state)
-        attempts = [CheckAttempt(rule.check)] if rule.check else []
-        draft = RuleDraft(cluster, rule.text, "user", None, "claude_md", "", "", "", attempts)
-        RuleRepository(conn).add(draft, "synthetic", "synthetic")
+        draft = RuleDraft(cluster, rule.text, "user", None, "claude_md", "", "", "")
+        rules = RuleRepository(conn)
+        rule_id = rules.add(draft, "synthetic", "synthetic")
+        rules.save_checks(rule_id, [CheckAttempt(rule.check)] if rule.check else [], "synthetic")
 
 
 def main() -> int:

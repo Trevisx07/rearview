@@ -21,6 +21,10 @@ class Settings:
     min_cluster_size: int = 3
     # Euclidean distance between unit vectors, chosen with cluster --sweep.
     cluster_distance: float = 0.65
+    # A check grades a rule only if it flags this share of the original mistakes, and at most
+    # this share of ordinary turns. Otherwise a model grades the rule.
+    check_min_caught: float = 0.7
+    check_max_false_flags: float = 0.05
     replay_model: str = "sonnet"
     replay_cases: int = 5
     replay_runs: int = 3
