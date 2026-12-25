@@ -26,6 +26,9 @@ HOOK_BUSY_TIMEOUT_MS = 1_000
 GIT_TIMEOUT_S = 0.5
 CLI_BUSY_TIMEOUT_MS = 10_000
 
+# A session with a newer event may still be running, so detection leaves it for later.
+ACTIVE_SESSION_MINUTES = 30
+
 PLUGIN_ROOT = Path(__file__).resolve().parents[2]
 
 

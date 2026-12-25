@@ -19,6 +19,10 @@ def _format(moment: datetime) -> str:
     return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def minutes_before(timestamp: str, minutes: int) -> str:
+    return _format(datetime.fromisoformat(timestamp) - timedelta(minutes=minutes))
+
+
 def parse_since(text: str, now: datetime) -> str:
     """Accept a number of days such as 7d, or an ISO date or time in local time."""
     if text.endswith("d") and text[:-1].isdigit():
