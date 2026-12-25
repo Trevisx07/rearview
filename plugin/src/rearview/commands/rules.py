@@ -25,8 +25,8 @@ def propose(_arguments: argparse.Namespace) -> int:
             partial(session_moments, conn),
             partial(read_instructions, user_dir=user_dir),
             make_client(conn, home, settings),
-            settings.writer_model,
-            settings.min_cluster_size,
+            model=settings.writer_model,
+            min_cluster_size=settings.min_cluster_size,
         )
     print(
         f"Proposed {plural(result.proposed, 'rule')} for "

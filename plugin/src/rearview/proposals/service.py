@@ -47,12 +47,15 @@ def propose(
     read_moments: ReadMoments,
     read_instructions: Callable[[str], Sequence[InstructionFile]],
     llm: Completer,
+    *,
     model: str,
     min_cluster_size: int,
 ) -> ProposalResult:
     clusters = {
         cluster_id: _load_cluster(repository, read_moments, cluster_id, typical)
-        for cluster_id, typical in repository.clusters_without_rule(min_cluster_size)
+        for cluster_id, typical in repository.clusters_without_rule(
+            min_cluster_size, PROMPT_VERSION
+        )
     }
     if not clusters:
         return ProposalResult(0, 0)

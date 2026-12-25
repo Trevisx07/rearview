@@ -78,15 +78,22 @@ class RuleRepository:
     def __init__(self, conn: sqlite3.Connection) -> None:
         self._conn = conn
 
-    def clusters_without_rule(self, min_size: int) -> Sequence[tuple[int, str]]:
-        """Active clusters that still need a rule, as id and typical rule."""
+    def clusters_without_rule(
+        self, min_size: int, prompt_version: str
+    ) -> Sequence[tuple[int, str]]:
+        """Active clusters that need a rule, as id and typical rule.
+
+        A proposal from an older prompt counts as missing until it is tested or decided on.
+        """
         rows = self._conn.execute(
             """
             SELECT cluster_id, medoid_rule FROM clusters JOIN cluster_members USING (cluster_id)
-            WHERE is_active = 1 AND cluster_id NOT IN (SELECT cluster_id FROM rules)
+            WHERE is_active = 1 AND cluster_id NOT IN (
+                SELECT cluster_id FROM rules WHERE prompt_version = ? OR state <> 'proposed'
+            )
             GROUP BY cluster_id HAVING count(*) >= ? ORDER BY cluster_id
             """,
-            (min_size,),
+            (prompt_version, min_size),
         )
         return [(row[0], row[1]) for row in rows]
 
@@ -106,7 +113,9 @@ class RuleRepository:
         return [ClusterCase(*row) for row in rows]
 
     def add(self, draft: RuleDraft, model: str, prompt_version: str) -> int:
+        """Store a proposal. It replaces an untested one for the same cluster."""
         with transaction(self._conn):
+            self._delete_proposal(draft.cluster_id)
             rule_id = int(
                 self._conn.execute(
                     """
@@ -147,6 +156,11 @@ class RuleRepository:
                 ],
             )
         return rule_id
+
+    def _delete_proposal(self, cluster_id: int) -> None:
+        condition = "SELECT rule_id FROM rules WHERE cluster_id = ? AND state = 'proposed'"
+        self._conn.execute(f"DELETE FROM checks WHERE rule_id IN ({condition})", (cluster_id,))
+        self._conn.execute(f"DELETE FROM rules WHERE rule_id IN ({condition})", (cluster_id,))
 
     def rules(self) -> Sequence[Rule]:
         rows = self._conn.execute(

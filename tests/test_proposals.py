@@ -47,7 +47,14 @@ def run(
     conn: sqlite3.Connection, writer: Writer, files: list[InstructionFile] | None = None
 ) -> RuleRepository:
     repository = RuleRepository(conn)
-    propose(repository, lambda s: session_moments(conn, s), lambda _p: files or [], writer, "m", 3)
+    propose(
+        repository,
+        lambda session: session_moments(conn, session),
+        lambda _project: files or [],
+        writer,
+        model="m",
+        min_cluster_size=3,
+    )
     return repository
 
 
@@ -91,6 +98,19 @@ def test_existing_rules_are_not_written_again(connection: sqlite3.Connection) ->
     cluster = add_cluster(connection, ["npm i a", "npm i b", "npm i c"])
     run(connection, Writer([answer(cluster)]))
     assert len(run(connection, Writer()).rules()) == 1
+
+
+@pytest.mark.parametrize(("state", "rewritten"), [("proposed", True), ("tested", False)])
+def test_new_prompt_replaces_only_untested_proposals(
+    connection: sqlite3.Connection, state: str, rewritten: bool
+) -> None:
+    cluster = add_cluster(connection, ["npm i a", "npm i b", "npm i c"])
+    run(connection, Writer([answer(cluster)]))
+    connection.execute("UPDATE rules SET prompt_version = 'old', state = ?", (state,))
+    writer = Writer([answer(cluster, rule="New text.")])
+    [rule] = run(connection, writer).rules()
+    assert (rule.text == "New text.") == rewritten
+    assert len(writer.prompts) == rewritten
 
 
 def test_present_line_must_really_be_in_the_file(connection: sqlite3.Connection) -> None:
